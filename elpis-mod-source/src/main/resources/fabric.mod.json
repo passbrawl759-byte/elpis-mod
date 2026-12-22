@@ -8,6 +8,7 @@
   "license": "All-Rights-Reserved",
   "icon": "assets/elpis/icon.png",
   "environment": "client",
+  "mixins": ["elpis.mixins.json"],
   "entrypoints": { "client": ["com.elpisclient.ElpisClient"] },
   "depends": {
     "fabricloader": ">=0.16.0",

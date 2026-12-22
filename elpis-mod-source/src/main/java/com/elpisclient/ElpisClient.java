@@ -15,6 +15,7 @@ public class ElpisClient implements ClientModInitializer {
         PresetManager.load();
         WaypointManager.load();
         HudRenderer.register();
+        CapeManager.start();
         ClientTickEvents.END_CLIENT_TICK.register(ElpisClient::tick);
     }
 

@@ -1,0 +1,73 @@
+package com.elpisclient;
+
+import com.google.gson.JsonParser;
+import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.util.AssetInfo;
+import net.minecraft.util.Identifier;
+
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.file.Files;
+import java.time.Duration;
+import java.util.HashMap;
+import java.util.Locale;
+import java.util.Map;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+
+public final class CapeManager {
+    private static final String SERVER = "https://elpis-server-0zuu.onrender.com/capes";
+    private static final Map<String, AssetInfo.TextureAsset> TEXTURES = new HashMap<>();
+    private static volatile Map<String, String> others = Map.of();
+    private static volatile String mine = "none";
+    private static volatile String myName = "";
+
+    static {
+        for (String n : new String[] {"etoile", "cerisier", "chrome"}) {
+            TEXTURES.put(n, new AssetInfo.TextureAssetInfo(
+                    Identifier.of("elpis", "cape/" + n),
+                    Identifier.of("elpis", "textures/cape/" + n + ".png")));
+        }
+    }
+
+    public static void start() {
+        HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
+        Executors.newSingleThreadScheduledExecutor(r -> {
+            Thread t = new Thread(r, "elpis-capes");
+            t.setDaemon(true);
+            return t;
+        }).scheduleWithFixedDelay(() -> refresh(http), 2, 15, TimeUnit.SECONDS);
+    }
+
+    private static void refresh(HttpClient http) {
+        try {
+            String cape = "none";
+            try {
+                cape = Files.readString(FabricLoader.getInstance().getGameDir().resolve("elpis-cape.txt")).trim();
+            } catch (Exception ignored) {
+            }
+            mine = TEXTURES.containsKey(cape) ? cape : "none";
+            myName = MinecraftClient.getInstance().getSession().getUsername().toLowerCase(Locale.ROOT);
+
+            HttpRequest req = HttpRequest.newBuilder(URI.create(SERVER + "?name=" + myName + "&cape=" + mine))
+                    .timeout(Duration.ofSeconds(60)).build();
+            HttpResponse<String> res = http.send(req, HttpResponse.BodyHandlers.ofString());
+            if (res.statusCode() != 200) return;
+            Map<String, String> next = new HashMap<>();
+            JsonParser.parseString(res.body()).getAsJsonObject().entrySet()
+                    .forEach(e -> next.put(e.getKey(), e.getValue().getAsString()));
+            others = next;
+        } catch (Exception ignored) {
+            // Serveur injoignable : on garde les dernières capes connues
+        }
+    }
+
+    public static AssetInfo.TextureAsset capeFor(String name) {
+        String key = name.toLowerCase(Locale.ROOT);
+        String cape = key.equals(myName) ? mine : others.get(key);
+        return cape == null ? null : TEXTURES.get(cape);
+    }
+}

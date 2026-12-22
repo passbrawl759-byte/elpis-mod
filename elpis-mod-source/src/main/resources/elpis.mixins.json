@@ -1,0 +1,11 @@
+{
+  "required": true,
+  "package": "com.elpisclient.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "CapeMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
