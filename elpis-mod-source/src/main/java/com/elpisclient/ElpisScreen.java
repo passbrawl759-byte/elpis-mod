@@ -78,14 +78,12 @@ public abstract class ElpisScreen extends Screen {
     }
 
     /** Fond flou du jeu (en partie) ou degrade (depuis le menu principal). */
-    protected void background(DrawContext ctx, float delta) {
-        if (mc.world != null) {
-            super.renderBackground(ctx, mx, my, delta);
-        } else {
+        protected void background(DrawContext ctx, float delta) {
+        if (mc.world == null) {
             ctx.fillGradient(0, 0, width, height, 0xFF1B0A10, 0xFF330A1C);
         }
     }
-
+    
     protected boolean hov(int x, int y, int w, int h) {
         return mx >= x && mx < x + w && my >= y && my < y + h;
     }
