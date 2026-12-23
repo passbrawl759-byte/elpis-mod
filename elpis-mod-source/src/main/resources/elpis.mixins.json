@@ -6,7 +6,15 @@
     "CapeMixin",
     "LowFireMixin",
     "TotemMixin",
-    "SwingMixin"
+    "SwingMixin",
+    "LookMixin",
+    "FreeCameraMixin",
+    "FovMixin",
+    "HandMixin",
+    "OutlineMixin",
+    "NametagMixin",
+    "NickMixin",
+    "FogMixin"
   ],
   "injectors": {
     "defaultRequire": 1
