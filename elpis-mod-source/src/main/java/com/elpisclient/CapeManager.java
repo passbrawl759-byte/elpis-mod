@@ -26,7 +26,7 @@ public final class CapeManager {
     private static volatile String myName = "";
 
     static {
-        for (String n : new String[] {"elpis", "etoile", "cerisier", "chrome"}) {
+        for (String n : new String[] {"elpis", "etoile", "cerisier", "chrome", "elpis_chrome", "sakura", "lys", "arbre", "vague", "ciel", "trou_noir", "katana", "pigeon", "cochons", "canard", "zzz", "essential", "cortisol_bas", "cortisol_haut"}) {
             TEXTURES.put(n, new AssetInfo.TextureAssetInfo(
                     Identifier.of("elpis", "cape/" + n),
                     Identifier.of("elpis", "textures/cape/" + n + ".png")));
