@@ -4,6 +4,8 @@
   "compatibilityLevel": "JAVA_21",
   "client": [
     "CapeMixin",
+    "TabLogoMixin",
+    "NameLogoMixin",
     "LowFireMixin",
     "TotemMixin",
     "SwingMixin",
