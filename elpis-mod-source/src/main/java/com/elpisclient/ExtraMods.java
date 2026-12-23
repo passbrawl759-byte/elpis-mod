@@ -143,6 +143,9 @@ public final class ExtraMods {
         option("hide_vignette", mc -> mc.options.getVignette(), m -> false);
 
         // ---------- Visuel ----------
+        mod("low_fire").tick(mc -> { });
+        mod("totem_animation").tick(mc -> { });
+        mod("swing_speed").set(Setting.slider("speed", "Swing speed", 50, 200, 10, 100, "%")).tick(mc -> { });
         mod("time_changer").set(Setting.choice("time", "Time", 1, "Sunrise", "Noon", "Sunset", "Midnight"))
             .tick(mc -> {
                 long[] times = {0L, 6000L, 12500L, 18000L};

@@ -3,7 +3,10 @@
   "package": "com.elpisclient.mixin",
   "compatibilityLevel": "JAVA_21",
   "client": [
-    "CapeMixin"
+    "CapeMixin",
+    "LowFireMixin",
+    "TotemMixin",
+    "SwingMixin"
   ],
   "injectors": {
     "defaultRequire": 1
