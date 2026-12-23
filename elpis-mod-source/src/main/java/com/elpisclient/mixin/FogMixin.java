@@ -34,6 +34,8 @@ public class FogMixin {
     @Unique
     private static float elpis$far(float value, int index, float far) {
         MinecraftClient mc = MinecraftClient.getInstance();
+        // Appele aussi pendant le demarrage, avant que le rendu existe
+        if (mc == null || mc.gameRenderer == null || mc.gameRenderer.getCamera() == null) return value;
         boolean water = mc.gameRenderer.getCamera().getSubmersionType() == CameraSubmersionType.WATER;
         // 0 et 1 : brouillard du milieu (eau comprise), 2 et 3 : distance d'affichage
         if (water) return index < 2 && ModRegistry.isOn("clear_water") ? far : value;

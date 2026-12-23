@@ -13,7 +13,9 @@ public class NickMixin {
             at = @At("HEAD"), argsOnly = true, ordinal = 0, require = 0)
     private static String elpis$hide(String text) {
         if (!ModRegistry.isOn("nick_hider")) return text;
-        String name = MinecraftClient.getInstance().getSession().getUsername();
+        MinecraftClient mc = MinecraftClient.getInstance();
+        if (mc == null || mc.getSession() == null || text == null) return text;
+        String name = mc.getSession().getUsername();
         return text.contains(name) ? text.replace(name, "Player") : text;
     }
 }
