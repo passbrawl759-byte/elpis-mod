@@ -11,6 +11,7 @@ public class ElpisClient implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
+        ExtraMods.register();
         ElpisConfig.load();
         PresetManager.load();
         WaypointManager.load();
