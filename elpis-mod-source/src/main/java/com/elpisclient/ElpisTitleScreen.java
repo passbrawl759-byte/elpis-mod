@@ -36,8 +36,8 @@ public class ElpisTitleScreen extends ElpisScreen {
         y += bh + gap;
         int half = (bw - gap) / 2;
         if (glass(ctx, 2, "Elpis Mods", x, y, half, bh)) pending = () -> mc.setScreen(new ModsScreen(this));
-        if (glass(ctx, 3, "+ Add Mods", x + half + gap, y, half, bh)) pending = () -> openFolder("mods");
-        if (hov(x + half + gap, y, half, bh)) tooltip = "Drop .jar files in the folder, then restart";
+        if (glass(ctx, 3, "+ Add Mods", x + half + gap, y, half, bh)) pending = () -> mc.setScreen(new AddModsScreen(this));
+        if (hov(x + half + gap, y, half, bh)) tooltip = "Search and install mods from Modrinth";
         y += bh + gap;
         if (glass(ctx, 4, "Resource Packs", x, y, bw, bh)) pending = this::openPacks;
         y += bh + gap;
@@ -58,15 +58,6 @@ public class ElpisTitleScreen extends ElpisScreen {
 
         Ui.text(ctx, "ElpisClient - 1.21.11", 5, height - 20, Ui.DIM);
         Ui.text(ctx, "Not affiliated with Mojang or Microsoft.", 5, height - 10, 0xFF6F6168);
-    }
-
-    private void openFolder(String folder) {
-        java.nio.file.Path dir = mc.runDirectory.toPath().resolve(folder);
-        try {
-            java.nio.file.Files.createDirectories(dir);
-        } catch (java.io.IOException ignored) {
-        }
-        net.minecraft.util.Util.getOperatingSystem().open(dir);
     }
 
     private void openPacks() {
@@ -90,35 +81,6 @@ public class ElpisTitleScreen extends ElpisScreen {
         Ui.rborder(ctx, x, y, w, h, 6, Ui.mix(0x40FFFFFF, 0xC0FF8A9C, t));
         Ui.ctext(ctx, label, x + w / 2, y + (h - 8) / 2, Ui.TEXT);
         return pressed && hover;
-    }
-
-    private static final net.minecraft.util.Identifier BG =
-            net.minecraft.util.Identifier.of("elpis", "textures/gui/title_bg.png");
-
-    /** Paysage avec zoom lent, voile sombre et petales. */
-    void landscape(DrawContext ctx) {
-        double t = (System.currentTimeMillis() % 3_600_000L) / 1000.0;
-        float zoom = 1.08f + 0.06f * (float) Math.sin(t * 0.12);
-        float scale = Math.max(width / 1308f, height / 736f) * zoom;
-        float slide = (float) Math.sin(t * 0.07) * width * 0.015f;
-
-        ctx.getMatrices().pushMatrix();
-        ctx.getMatrices().translate((width - 1308 * scale) / 2f + slide, (height - 736 * scale) / 2f);
-        ctx.getMatrices().scale(scale, scale);
-        ctx.drawTexture(net.minecraft.client.gl.RenderPipelines.GUI_TEXTURED, BG,
-                0, 0, 0f, 0f, 1308, 736, 1308, 736);
-        ctx.getMatrices().popMatrix();
-
-        ctx.fillGradient(0, 0, width, height, 0x35000000, 0x90100508);
-
-        int[] colors = {0xD0F4B6E8, 0xD0C79BF2, 0xD0FFFFFF};
-        for (int i = 0; i < 36; i++) {
-            double speed = 9 + (i * 7) % 13;
-            int y = (int) ((i * 53 + t * speed) % (height + 10)) - 5;
-            int x = (int) ((i * 97 + t * speed * 0.6 + Math.sin(t + i) * 8) % (width + 10)) - 5;
-            int size = 1 + i % 2;
-            ctx.fill(x, y, x + size + 1, y + size, colors[i % 3]);
-        }
     }
 
 }
