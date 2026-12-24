@@ -3,6 +3,7 @@
   "package": "com.elpisclient.mixin",
   "compatibilityLevel": "JAVA_21",
   "client": [
+    "SessionAccessor",
     "CapeMixin",
     "TabLogoMixin",
     "NameLogoMixin",

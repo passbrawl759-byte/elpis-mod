@@ -50,25 +50,14 @@ public class ElpisTitleScreen extends ElpisScreen {
         int nw = Ui.tw(name) + 16;
         int rx = width - 6 - 48;
         if (glass(ctx, 7, "Cape", rx, 6, 48, 18)) pending = () -> mc.setScreen(new CapeScreen(this));
-        if (glass(ctx, 8, "Account", rx -= 52 + gap, 6, 52, 18)) pending = () -> openLauncher("account");
-        if (hov(rx, 6, 52, 18)) tooltip = "Closes the game and opens the launcher";
-        if (glass(ctx, 9, "Skin", rx -= 36 + gap, 6, 36, 18)) pending = () -> openLauncher("skin");
-        if (hov(rx, 6, 36, 18)) tooltip = "Closes the game and opens the launcher";
+        if (glass(ctx, 8, "Account", rx -= 52 + gap, 6, 52, 18)) pending = () -> mc.setScreen(new AccountScreen(this));
+        if (glass(ctx, 9, "Skin", rx -= 36 + gap, 6, 36, 18)) pending = () -> mc.setScreen(new SkinScreen(this));
         Ui.rrect(ctx, rx - gap - nw, 6, nw, 18, 6, 0x55180A10);
         Ui.rborder(ctx, rx - gap - nw, 6, nw, 18, 6, 0x40FFFFFF);
         Ui.ctext(ctx, name, rx - gap - nw / 2, 11, Ui.TEXT);
 
         Ui.text(ctx, "ElpisClient - 1.21.11", 5, height - 20, Ui.DIM);
         Ui.text(ctx, "Not affiliated with Mojang or Microsoft.", 5, height - 10, 0xFF6F6168);
-    }
-
-    /** Demande une page au launcher : il la lit quand le jeu se ferme. */
-    private void openLauncher(String page) {
-        try {
-            java.nio.file.Files.writeString(mc.runDirectory.toPath().resolve("elpis-action.txt"), page);
-            mc.scheduleStop();
-        } catch (java.io.IOException ignored) {
-        }
     }
 
     private void openFolder(String folder) {
