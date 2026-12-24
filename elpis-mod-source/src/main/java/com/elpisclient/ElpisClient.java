@@ -14,6 +14,7 @@ public class ElpisClient implements ClientModInitializer {
         ExtraMods.register();
         ExtraMods2.register();
         ExtraMods3.register();
+        ExtraMods4.register();
         ElpisConfig.load();
         PresetManager.load();
         WaypointManager.load();

@@ -25,11 +25,26 @@ public final class CapeManager {
     private static volatile String mine = "none";
     private static volatile String myName = "";
 
+    public static final String[] NAMES = {"elpis", "etoile", "cerisier", "chrome", "elpis_chrome", "sakura", "lys", "arbre", "vague", "ciel", "trou_noir", "katana", "pigeon", "cochons", "canard", "zzz", "essential", "cortisol_bas", "cortisol_haut"};
+
     static {
-        for (String n : new String[] {"elpis", "etoile", "cerisier", "chrome", "elpis_chrome", "sakura", "lys", "arbre", "vague", "ciel", "trou_noir", "katana", "pigeon", "cochons", "canard", "zzz", "essential", "cortisol_bas", "cortisol_haut"}) {
+        for (String n : NAMES) {
             TEXTURES.put(n, new AssetInfo.TextureAssetInfo(
                     Identifier.of("elpis", "cape/" + n),
                     Identifier.of("elpis", "textures/cape/" + n + ".png")));
+        }
+    }
+
+    public static String mine() {
+        return mine;
+    }
+
+    public static void select(String cape) {
+        try {
+            Files.writeString(FabricLoader.getInstance().getGameDir().resolve("elpis-cape.txt"), cape);
+            mine = cape;
+            myName = MinecraftClient.getInstance().getSession().getUsername().toLowerCase(Locale.ROOT);
+        } catch (java.io.IOException ignored) {
         }
     }
 

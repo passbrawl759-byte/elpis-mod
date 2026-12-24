@@ -34,15 +34,15 @@ public class ModRegistry {
         return m;
     }
 
-    private static ElpisModule hud(String id, String name, String desc, Item icon) {
+    static ElpisModule hud(String id, String name, String desc, Item icon) {
         return add(ModCategory.HUD, id, name, desc, icon);
     }
 
-    private static ElpisModule game(String id, String name, String desc, Item icon) {
+    static ElpisModule game(String id, String name, String desc, Item icon) {
         return add(ModCategory.GAMEPLAY, id, name, desc, icon);
     }
 
-    private static ElpisModule vis(String id, String name, String desc, Item icon) {
+    static ElpisModule vis(String id, String name, String desc, Item icon) {
         return add(ModCategory.VISUAL, id, name, desc, icon);
     }
 
@@ -320,46 +320,6 @@ public class ModRegistry {
         return new int[] {w, h};
     }
 
-    // ---------- Zoom ----------
-
-    private static boolean zooming;
-    private static int savedFov = 70;
-
-    static void zoomTick(MinecraftClient mc) {
-        ElpisModule m = get("zoom");
-        if (m == null) return;
-        boolean want = mc.currentScreen == null
-            && GLFW.glfwGetKey(mc.getWindow().getHandle(), m.s("key").intValue()) == GLFW.GLFW_PRESS;
-        int cur = mc.options.getFov().getValue();
-        if (want) {
-            if (!zooming) {
-                zooming = true;
-                savedFov = cur;
-            }
-            int target = Math.max(30, Math.min(110, m.s("fov").intValue()));
-            mc.options.getFov().setValue(stepToward(cur, target, m.s("smooth").bool()));
-        } else if (zooming) {
-            int next = stepToward(cur, savedFov, m.s("smooth").bool());
-            mc.options.getFov().setValue(next);
-            if (next == savedFov) zooming = false;
-        }
-    }
-
-    static void zoomReset(MinecraftClient mc) {
-        if (zooming) {
-            mc.options.getFov().setValue(savedFov);
-            zooming = false;
-        }
-    }
-
-    private static int stepToward(int cur, int target, boolean smooth) {
-        int diff = target - cur;
-        if (!smooth || Math.abs(diff) <= 2) return target;
-        int step = Math.round(diff * 0.45f);
-        if (step == 0) step = diff > 0 ? 1 : -1;
-        return cur + step;
-    }
-
     // ---------- Waypoints : mort automatique ----------
 
     private static boolean wasDead;
@@ -471,10 +431,11 @@ public class ModRegistry {
         game("streamer_mode", "Streamer Mode", "Replaces your coordinates and server IP with 'hidden'.", Items.BARRIER)
             .tick(mc -> { });
         game("zoom", "Zoom", "Hold the zoom key to look far away.", Items.SPYGLASS)
-            .tick(ModRegistry::zoomTick).onDisable(ModRegistry::zoomReset)
+            .tick(mc -> { })
             .set(Setting.key("key", "Zoom key", GLFW.GLFW_KEY_C),
-                Setting.slider("fov", "Zoom FOV", 30, 80, 1, 30, ""),
-                Setting.bool("smooth", "Smooth zoom", true));
+                Setting.slider("level", "Zoom level", 2, 10, 0.5, 4, "x"),
+                Setting.bool("smooth", "Smooth zoom", true),
+                Setting.bool("slow_mouse", "Slower mouse while zooming", true));
         game("waypoints", "Waypoints", "Save places and see them on your screen.", Items.MAP)
             .tick(ModRegistry::waypointTick)
             .set(Setting.bool("names", "Show names", true),

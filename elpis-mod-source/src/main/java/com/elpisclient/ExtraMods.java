@@ -159,15 +159,15 @@ public final class ExtraMods {
             });
     }
 
-    private interface OptionGetter<T> {
+    interface OptionGetter<T> {
         SimpleOption<T> get(MinecraftClient mc);
     }
 
-    private interface ValueGetter<T> {
+    interface ValueGetter<T> {
         T get(ElpisModule m);
     }
 
-    private static <T> void option(String id, OptionGetter<T> option, ValueGetter<T> value) {
+    static <T> void option(String id, OptionGetter<T> option, ValueGetter<T> value) {
         ElpisModule m = mod(id);
         m.tick(mc -> {
             SimpleOption<T> o = option.get(mc);

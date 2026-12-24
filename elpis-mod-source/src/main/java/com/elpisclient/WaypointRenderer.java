@@ -34,7 +34,7 @@ public final class WaypointRenderer {
         double uy = rz * fx - rx * fz;
         double uz = rx * fy - ry * fx;
 
-        double fov = Math.toRadians(mc.options.getFov().getValue());
+        double fov = Math.toRadians(mc.options.getFov().getValue() * Zoom.factor());
         double tanHalf = Math.tan(fov / 2.0);
         double aspect = (double) sw / (double) sh;
 
