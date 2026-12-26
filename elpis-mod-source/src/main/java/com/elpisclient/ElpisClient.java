@@ -21,6 +21,7 @@ public class ElpisClient implements ClientModInitializer {
         HudRenderer.register();
         CapeManager.start();
         UsersManager.start();
+        CosmeticManager.start();
         ClientTickEvents.END_CLIENT_TICK.register(ElpisClient::tick);
     }
 
@@ -32,6 +33,7 @@ public class ElpisClient implements ClientModInitializer {
             mc.setScreen(new ElpisTitleScreen());
         }
 
+        CosmeticManager.tick(mc);
         ModRegistry.tickAll(mc);
 
         // Touche du mod menu (Right Shift par defaut)
