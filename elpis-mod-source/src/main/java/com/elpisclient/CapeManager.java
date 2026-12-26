@@ -19,7 +19,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
 public final class CapeManager {
-    private static final String SERVER = "https://elpis-server-0zuu.onrender.com/capes";
+    private static final String SERVER = ElpisAuth.SERVER + "/capes";
     private static final Map<String, AssetInfo.TextureAsset> TEXTURES = new HashMap<>();
     private static volatile Map<String, String> others = Map.of();
     private static volatile String mine = "none";
@@ -67,9 +67,12 @@ public final class CapeManager {
             mine = TEXTURES.containsKey(cape) ? cape : "none";
             myName = MinecraftClient.getInstance().getSession().getUsername().toLowerCase(Locale.ROOT);
 
-            HttpRequest req = HttpRequest.newBuilder(URI.create(SERVER + "?name=" + myName + "&cape=" + mine))
-                    .timeout(Duration.ofSeconds(60)).build();
-            HttpResponse<String> res = http.send(req, HttpResponse.BodyHandlers.ofString());
+            HttpRequest.Builder req = HttpRequest.newBuilder(URI.create(SERVER + "?name=" + myName + "&cape=" + mine))
+                    .timeout(Duration.ofSeconds(60));
+            String token = ElpisAuth.token(http);
+            if (token != null) req.header("Authorization", "Bearer " + token);
+            HttpResponse<String> res = http.send(req.build(), HttpResponse.BodyHandlers.ofString());
+            if (res.statusCode() == 401) ElpisAuth.expired();
             if (res.statusCode() != 200) return;
             Map<String, String> next = new HashMap<>();
             JsonParser.parseString(res.body()).getAsJsonObject().entrySet()
