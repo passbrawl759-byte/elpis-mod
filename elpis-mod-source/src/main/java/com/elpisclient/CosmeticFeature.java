@@ -12,6 +12,7 @@ import net.minecraft.client.render.entity.model.PlayerEntityModel;
 import net.minecraft.client.render.entity.state.PlayerEntityRenderState;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.component.DataComponentTypes;
+import net.minecraft.entity.player.PlayerSkinType;
 import net.minecraft.util.Util;
 
 /** Dessine les cosmetiques accroches au corps du joueur. */
@@ -36,6 +37,10 @@ final class CosmeticFeature extends FeatureRenderer<PlayerEntityRenderState, Pla
                 matrices.push();
                 getContextModel().getRootPart().applyTransform(matrices);
                 bone(piece.bone()).applyTransform(matrices);
+                if (piece.bone().endsWith("arm") && state.skinTextures.model() == PlayerSkinType.SLIM) { // bras fins : 3 pixels au lieu de 4
+                    matrices.translate(piece.bone().equals("larm") ? -0.015625f : 0.015625f, 0, 0);
+                    matrices.scale(0.75f, 1, 1);
+                }
                 if (head && !state.equippedHeadStack.isEmpty()) { // par-dessus le casque
                     matrices.translate(0, -0.25f, 0);
                     matrices.scale(1.16f, 1.16f, 1.16f);

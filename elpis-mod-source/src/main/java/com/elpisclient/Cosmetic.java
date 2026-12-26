@@ -48,6 +48,16 @@ final class Cosmetic {
     List<Piece> pieces() {
         if (pieces != null) return pieces;
         pieces = List.of(); // un modele illisible reste invisible, sans nouvel essai a chaque image
+        try {
+            pieces = build();
+        } catch (IOException | RuntimeException e) { // un modele mal forme ne doit jamais arreter le jeu
+            motions.clear();
+            System.err.println("[Elpis] Cosmetique illisible : " + texture + " " + e);
+        }
+        return pieces;
+    }
+
+    private List<Piece> build() throws IOException {
         List<Piece> made = new ArrayList<>();
         JsonArray size = json.getAsJsonArray("size"), parts = json.getAsJsonArray("parts");
         for (boolean glow : new boolean[]{false, true}) {
@@ -62,14 +72,9 @@ final class Cosmetic {
                 made.add(new Piece(part.get("bone").getAsString(), model, glow));
             }
         }
-        try {
-            NativeImage image = NativeImage.read(new ByteArrayInputStream(Base64.getDecoder().decode(json.get("tex").getAsString())));
-            MinecraftClient.getInstance().getTextureManager().registerTexture(texture, new NativeImageBackedTexture(texture::toString, image));
-            pieces = made;
-        } catch (IOException e) {
-            System.err.println("[Elpis] Cosmetique illisible : " + texture);
-        }
-        return pieces;
+        NativeImage image = NativeImage.read(new ByteArrayInputStream(Base64.getDecoder().decode(json.get("tex").getAsString())));
+        MinecraftClient.getInstance().getTextureManager().registerTexture(texture, new NativeImageBackedTexture(texture::toString, image));
+        return made;
     }
 
     void animate(float seconds) {
