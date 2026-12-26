@@ -30,7 +30,7 @@ import java.util.zip.GZIPInputStream;
 /** Cosmetiques des joueurs Elpis, et signal de jeu qui fait gagner des Elpis Credits. */
 public final class CosmeticManager {
     private static final long AFK_AFTER = 120_000;       // sans clavier ni souris pendant 2 minutes : AFK
-    private static final long CATALOG_RETRY = 600_000;   // nouvel article inconnu : on relit le catalogue
+    private static final long CATALOG_RETRY = 60_000;    // article publie depuis : on relit le catalogue
     private static volatile Map<String, Cosmetic> catalog = Map.of();
     private static volatile Map<String, List<Cosmetic>> worn = Map.of();
     private static volatile long lastInput;
