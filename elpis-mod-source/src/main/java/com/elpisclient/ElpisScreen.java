@@ -86,15 +86,15 @@ public abstract class ElpisScreen extends Screen {
         return true;
     }
 
-    /** Depuis le menu principal : le paysage, floute derriere les fenetres. En partie : le jeu floute. */
+    /** Le paysage, floute derriere les fenetres. En partie, selon le reglage : le paysage ou le jeu. */
     @Override
     public void renderBackground(DrawContext ctx, int mouseX, int mouseY, float delta) {
-        if (mc.world != null) {
+        if (!Skin.landscape()) {
             super.renderBackground(ctx, mouseX, mouseY, delta);
             return;
         }
         Look.apply();
-        landscape(ctx);
+        Skin.background(ctx, width, height);
         if (frosted()) {
             ctx.createNewRootLayer(); // le flou ne touche que les couches precedentes
             applyBlur(ctx);
@@ -188,51 +188,5 @@ public abstract class ElpisScreen extends Screen {
                 accent ? Ui.alpha(Ui.ACCENT_LIGHT, 0x90) : Ui.mix(Ui.BORDER, Ui.BORDER_HOVER, hot));
         Ui.ctext(ctx, label, x + w / 2, y + (h - 8) / 2, 0xFFFFFFFF);
         return pressed && hover;
-    }
-
-    /** Image de fond avec zoom lent, voile sombre et effet qui tombe. */
-    void landscape(DrawContext ctx) {
-        double t = (System.currentTimeMillis() % 3_600_000L) / 1000.0;
-        boolean move = Look.MOD.s("move").bool();
-        float zoom = move ? 1.10f + 0.06f * (float) Math.sin(t * 0.12) : 1f;
-        int iw = Look.sceneW;
-        int ih = Look.sceneH;
-        float scale = Math.max(width / (float) iw, height / (float) ih) * zoom;
-        float slide = move ? (float) Math.sin(t * 0.07) * width * 0.015f : 0f;
-
-        ctx.getMatrices().pushMatrix();
-        ctx.getMatrices().translate((width - iw * scale) / 2f + slide, (height - ih * scale) / 2f);
-        ctx.getMatrices().scale(scale, scale);
-        ctx.drawTexture(net.minecraft.client.gl.RenderPipelines.GUI_TEXTURED, Look.scene, 0, 0, 0f, 0f, iw, ih, iw, ih);
-        ctx.getMatrices().popMatrix();
-
-        int dark = (int) (2.55 * Look.MOD.s("dark").value);
-        int tint = Ui.mix(0xFF000000, Ui.ACCENT, 0.07f);
-        ctx.fillGradient(0, 0, width, height, Ui.alpha(tint, dark / 2), Ui.alpha(tint, Math.min(245, dark * 5 / 4)));
-        if (Look.anim()) falling(ctx, t, Look.MOD.s("fx").intValue());
-    }
-
-    private void falling(DrawContext ctx, double t, int fx) {
-        if (fx == 3) return;
-        int[] pink = {0xE0F7BFDD, 0xD0E9A6F0, 0xE0FFE3EE};
-        for (int i = 0; i < 34; i++) {
-            double speed = 9 + (i * 7) % 13;
-            double fall = (i * 53 + t * speed) % (height + 20) - 10;
-            double x = (i * 97 + t * speed * 0.6 + Math.sin(t + i) * 8) % (width + 20) - 10;
-            ctx.getMatrices().pushMatrix();
-            if (fx == 0) {
-                ctx.getMatrices().translate((float) x, (float) fall);
-                ctx.getMatrices().rotate((float) (t * (0.4 + i % 5 * 0.15) + i));
-                Ui.petal(ctx, 5 + i % 4, pink[i % 3]);
-            } else {
-                boolean ember = fx == 2;
-                ctx.getMatrices().translate((float) x, (float) (ember ? height - fall : fall));
-                float s = (ember ? 1.2f : 1.4f) + i % 3 * 0.6f;
-                ctx.getMatrices().scale(s, s);
-                int a = ember ? (int) (120 + 100 * Math.sin(t * 3 + i)) : 150 + i % 4 * 25;
-                Ui.rrect(ctx, 0, 0, 1, 1, 99, Ui.alpha(ember ? Ui.ACCENT_LIGHT : 0xFFFFFFFF, a));
-            }
-            ctx.getMatrices().popMatrix();
-        }
     }
 }

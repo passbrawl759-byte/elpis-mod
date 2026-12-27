@@ -3,6 +3,7 @@ package com.elpisclient;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.textures.FilterMode;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.texture.NativeImage;
 import net.minecraft.client.texture.NativeImageBackedTexture;
 import net.minecraft.client.util.ScreenshotRecorder;
@@ -37,7 +38,9 @@ public final class Look {
                     Setting.choice("scene", "Main menu background", 0, "Cherry grove", "My view", "Flower valley"),
                     Setting.slider("dark", "Background darkness", 0, 90, 5, 30, "%"),
                     Setting.bool("move", "Moving background", true),
-                    Setting.choice("fx", "Falling effect", 0, "Petals", "Snow", "Embers", "Off"));
+                    Setting.choice("fx", "Falling effect", 0, "Petals", "Snow", "Embers", "Off"),
+                    Setting.bool("skin", "Elpis style in every menu", true),
+                    Setting.choice("ingame", "Menus while playing", 0, "Same image", "See the game"));
 
     private static final Identifier CHERRY = Identifier.of("elpis", "textures/gui/title_cherry.png");
     private static final Identifier VALLEY = Identifier.of("elpis", "textures/gui/title_bg.png");
@@ -146,6 +149,52 @@ public final class Look {
 
     private static void message(MinecraftClient mc, String text) {
         mc.inGameHud.setOverlayMessage(Text.literal(text), false);
+    }
+
+    /** Image de fond avec zoom lent, voile sombre et effet qui tombe. */
+    static void landscape(DrawContext ctx, int width, int height) {
+        double t = (System.currentTimeMillis() % 3_600_000L) / 1000.0;
+        boolean move = MOD.s("move").bool();
+        float zoom = move ? 1.10f + 0.06f * (float) Math.sin(t * 0.12) : 1f;
+        int iw = sceneW;
+        int ih = sceneH;
+        float scale = Math.max(width / (float) iw, height / (float) ih) * zoom;
+        float slide = move ? (float) Math.sin(t * 0.07) * width * 0.015f : 0f;
+
+        ctx.getMatrices().pushMatrix();
+        ctx.getMatrices().translate((width - iw * scale) / 2f + slide, (height - ih * scale) / 2f);
+        ctx.getMatrices().scale(scale, scale);
+        ctx.drawTexture(net.minecraft.client.gl.RenderPipelines.GUI_TEXTURED, scene, 0, 0, 0f, 0f, iw, ih, iw, ih);
+        ctx.getMatrices().popMatrix();
+
+        int dark = (int) (2.55 * MOD.s("dark").value);
+        int tint = Ui.mix(0xFF000000, Ui.ACCENT, 0.07f);
+        ctx.fillGradient(0, 0, width, height, Ui.alpha(tint, dark / 2), Ui.alpha(tint, Math.min(245, dark * 5 / 4)));
+        if (anim()) falling(ctx, width, height, t, MOD.s("fx").intValue());
+    }
+
+    private static void falling(DrawContext ctx, int width, int height, double t, int fx) {
+        if (fx == 3) return;
+        int[] pink = {0xE0F7BFDD, 0xD0E9A6F0, 0xE0FFE3EE};
+        for (int i = 0; i < 34; i++) {
+            double speed = 9 + (i * 7) % 13;
+            double fall = (i * 53 + t * speed) % (height + 20) - 10;
+            double x = (i * 97 + t * speed * 0.6 + Math.sin(t + i) * 8) % (width + 20) - 10;
+            ctx.getMatrices().pushMatrix();
+            if (fx == 0) {
+                ctx.getMatrices().translate((float) x, (float) fall);
+                ctx.getMatrices().rotate((float) (t * (0.4 + i % 5 * 0.15) + i));
+                Ui.petal(ctx, 5 + i % 4, pink[i % 3]);
+            } else {
+                boolean ember = fx == 2;
+                ctx.getMatrices().translate((float) x, (float) (ember ? height - fall : fall));
+                float s = (ember ? 1.2f : 1.4f) + i % 3 * 0.6f;
+                ctx.getMatrices().scale(s, s);
+                int a = ember ? (int) (120 + 100 * Math.sin(t * 3 + i)) : 150 + i % 4 * 25;
+                Ui.rrect(ctx, 0, 0, 1, 1, 99, Ui.alpha(ember ? Ui.ACCENT_LIGHT : 0xFFFFFFFF, a));
+            }
+            ctx.getMatrices().popMatrix();
+        }
     }
 
     /** Texture lissee quand elle est agrandie ou reduite. */

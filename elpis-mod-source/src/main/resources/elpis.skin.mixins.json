@@ -1,0 +1,20 @@
+{
+  "required": false,
+  "package": "com.elpisclient.mixin.skin",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "MinecraftClientMixin",
+    "ScreenMixin",
+    "DrawContextMixin",
+    "ClickableWidgetMixin",
+    "EntryListWidgetMixin",
+    "TabButtonWidgetMixin",
+    "TabManagerMixin",
+    "MessageBoxMixin",
+    "StatsListMixin",
+    "LevelLoadingScreenMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 0
+  }
+}

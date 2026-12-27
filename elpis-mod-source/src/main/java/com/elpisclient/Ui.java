@@ -382,7 +382,7 @@ public final class Ui {
         }
     }
 
-    private static void bitmap(DrawContext c, int x, int y, int col, String... rows) {
+    static void bitmap(DrawContext c, int x, int y, int col, String... rows) {
         for (int j = 0; j < rows.length; j++) {
             for (int i = 0; i < rows[j].length(); i++) {
                 int start = i;
