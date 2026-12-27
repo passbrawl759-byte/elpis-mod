@@ -41,8 +41,8 @@ public final class HudRenderer {
         float scale = m.scale();
         float w = Math.max(m.lastW, 18) * scale;
         float h = Math.max(m.lastH, 10) * scale;
-        float x = Math.max(0, Math.min(m.hx * sw, sw - w));
-        float y = Math.max(0, Math.min(m.hy * sh, sh - h));
+        float x = Math.max(0, Math.min(m.hx * sw - (m.centered ? w / 2 : 0), sw - w));
+        float y = Math.max(0, Math.min(m.hy * sh + m.drop, sh - h));
         return new float[] {x, y, w, h};
     }
 

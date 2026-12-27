@@ -249,8 +249,8 @@ public class HudEditorScreen extends ElpisScreen {
 
         x = Math.max(0, Math.min(sw - w, x));
         y = Math.max(0, Math.min(sh - h, y));
-        m.hx = x / sw;
-        m.hy = y / sh;
+        m.hx = (m.centered ? x + w / 2 : x) / sw;
+        m.hy = (y - m.drop) / sh;
         changed = true;
     }
 }

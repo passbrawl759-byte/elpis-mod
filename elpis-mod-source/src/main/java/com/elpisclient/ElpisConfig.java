@@ -46,7 +46,7 @@ public class ElpisConfig {
             if (d == null) return;
             if (d.menuKey > 0) menuKey = d.menuKey;
             if (d.enabled != null) {
-                for (ElpisModule m : ModRegistry.ALL) m.enabled = d.enabled.contains(m.id);
+                for (ElpisModule m : ModRegistry.ALL) m.enabled = d.enabled.contains(m.id) || isNew(m, d);
             }
             if (d.favorites != null) {
                 for (ElpisModule m : ModRegistry.ALL) m.favorite = d.favorites.contains(m.id);
@@ -75,6 +75,11 @@ public class ElpisConfig {
         } catch (Exception e) {
             e.printStackTrace();
         }
+    }
+
+    /** Un mod ajoute par une mise a jour : absent du fichier, il garde son etat par defaut. */
+    private static boolean isNew(ElpisModule m, Data d) {
+        return m.defaultOn && !m.settings.isEmpty() && d.settings != null && !d.settings.containsKey(m.id);
     }
 
     public static void save() {

@@ -67,7 +67,7 @@ public final class Ui {
         OFF = mix(0xFF3A353B, accent, 0.06f);
     }
 
-    private static int faded(int color) {
+    static int faded(int color) {
         return fade >= 1f ? color : alpha(color, Math.round((color >>> 24) * Math.max(0f, fade)));
     }
 
@@ -168,7 +168,7 @@ public final class Ui {
         }
     }
 
-    private static float scale() {
+    static float scale() {
         return MinecraftClient.getInstance().getWindow().getScaleFactor();
     }
 
@@ -410,6 +410,10 @@ public final class Ui {
             case GLFW.GLFW_KEY_END: return "End";
             case GLFW.GLFW_KEY_PAGE_UP: return "Page Up";
             case GLFW.GLFW_KEY_PAGE_DOWN: return "Page Down";
+            case GLFW.GLFW_KEY_UP: return "Up arrow";
+            case GLFW.GLFW_KEY_DOWN: return "Down arrow";
+            case GLFW.GLFW_KEY_LEFT: return "Left arrow";
+            case GLFW.GLFW_KEY_RIGHT: return "Right arrow";
             default: break;
         }
         if (key >= GLFW.GLFW_KEY_F1 && key <= GLFW.GLFW_KEY_F12) return "F" + (key - GLFW.GLFW_KEY_F1 + 1);

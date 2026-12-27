@@ -74,18 +74,24 @@ final class Icons {
 
     /** PNG, JPEG, GIF ou WebP vers un carre SIZE x SIZE aux coins arrondis. */
     static int[] decode(byte[] data) throws Exception {
+        return square(read(data));
+    }
+
+    static BufferedImage read(byte[] data) throws Exception {
         boolean webp = data.length > 12 && data[0] == 'R' && data[1] == 'I' && data[8] == 'W' && data[9] == 'E';
-        BufferedImage src;
         try (ImageInputStream in = ImageIO.createImageInputStream(new ByteArrayInputStream(data))) {
             ImageReader reader = webp ? new WebPImageReaderSpi().createReaderInstance(null) : ImageIO.getImageReaders(in).next();
             try {
                 reader.setInput(in);
                 if ((long) reader.getWidth(0) * reader.getHeight(0) > 4096L * 4096L) throw new IllegalStateException("too big");
-                src = reader.read(0);
+                return reader.read(0);
             } finally {
                 reader.dispose();
             }
         }
+    }
+
+    static int[] square(BufferedImage src) {
         // Reduction par moities : nette, sans crenelage
         while (src.getWidth() >= SIZE * 2 && src.getHeight() >= SIZE * 2) src = scale(src, src.getWidth() / 2, src.getHeight() / 2);
         int[] out = scale(src, SIZE, SIZE).getRGB(0, 0, SIZE, SIZE, null, 0, SIZE);

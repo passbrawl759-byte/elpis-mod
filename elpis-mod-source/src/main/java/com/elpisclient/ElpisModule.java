@@ -40,6 +40,10 @@ public class ElpisModule {
     public float hy = 0.01f;
     public float defHx = 0.01f;
     public float defHy = 0.01f;
+    /** hx designe le milieu du widget, qui reste centre quand sa largeur change. */
+    public boolean centered;
+    /** Pixels ajoutes sous hy : garde le meme ecart avec le widget du dessus sur tous les ecrans. */
+    public int drop;
     public int lastW = 40;
     public int lastH = 12;
 
@@ -86,6 +90,12 @@ public class ElpisModule {
         this.hy = y;
         this.defHx = x;
         this.defHy = y;
+        return this;
+    }
+
+    public ElpisModule center(int drop) {
+        this.centered = true;
+        this.drop = drop;
         return this;
     }
 
