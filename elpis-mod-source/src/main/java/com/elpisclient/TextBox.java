@@ -36,7 +36,7 @@ public class TextBox {
     }
 
     public void draw(DrawContext ctx, int x, int y, int w, int h) {
-        Ui.rrect(ctx, x, y, w, h, 4, 0xFF0A0609);
+        Ui.rrect(ctx, x, y, w, h, 4, Ui.FIELD);
         Ui.rborder(ctx, x, y, w, h, 4, focused ? Ui.ACCENT : 0x40FFFFFF);
         int ty = y + (h - 8) / 2;
         if (text.isEmpty() && !focused) {

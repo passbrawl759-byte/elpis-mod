@@ -16,17 +16,24 @@ public class ElpisTitleScreen extends ElpisScreen {
         return false;
     }
 
-    private final float[] anim = new float[10];
+    @Override
+    protected boolean frosted() {
+        return false;
+    }
 
     @Override
     protected void frame(DrawContext ctx) {
-        landscape(ctx);
         int cxm = width / 2;
         int bw = 190, bh = 20, gap = 4;
         int logoH = Math.max(32, Math.min(70, height - 6 * (bh + gap) - 70));
         int top = Math.max(26, (height - (logoH + 20 + 6 * (bh + gap))) / 2);
-        Ui.logo(ctx, cxm - Ui.logoWidth(logoH) / 2, top, logoH);
-        Ui.ctext(ctx, "ELPIS CLIENT", cxm, top + logoH + 6, Ui.TEXT);
+        float in = appear(0f, 0.5f);
+        Ui.fade = in;
+        int bob = Look.anim() ? Math.round((float) Math.sin(age * 1.3) * 1.5f - (1 - in) * 12) : 0;
+        Ui.glow(ctx, cxm - 14, top + logoH / 2 - 10, 28, 20, 48, Ui.alpha(Ui.ACCENT, 0x48));
+        Ui.logo(ctx, cxm - Ui.logoWidth(logoH) / 2, top + bob, logoH);
+        Ui.textShadow(ctx, "ELPIS CLIENT", cxm - Ui.tw("ELPIS CLIENT") / 2, top + logoH + 6, Ui.TEXT);
+        Ui.fade = 1f;
 
         int x = cxm - bw / 2;
         int y = top + logoH + 20;
@@ -52,12 +59,11 @@ public class ElpisTitleScreen extends ElpisScreen {
         if (glass(ctx, 7, "Cape", rx, 6, 48, 18)) pending = () -> mc.setScreen(new CapeScreen(this));
         if (glass(ctx, 8, "Account", rx -= 52 + gap, 6, 52, 18)) pending = () -> mc.setScreen(new AccountScreen(this));
         if (glass(ctx, 9, "Skin", rx -= 36 + gap, 6, 36, 18)) pending = () -> mc.setScreen(new SkinScreen(this));
-        Ui.rrect(ctx, rx - gap - nw, 6, nw, 18, 6, 0x55180A10);
-        Ui.rborder(ctx, rx - gap - nw, 6, nw, 18, 6, 0x40FFFFFF);
+        Ui.glass(ctx, rx - gap - nw, 6, nw, 18, 6, Ui.GLASS, 0x40FFFFFF);
         Ui.ctext(ctx, name, rx - gap - nw / 2, 11, Ui.TEXT);
 
-        Ui.text(ctx, "ElpisClient - 1.21.11", 5, height - 20, Ui.DIM);
-        Ui.text(ctx, "Not affiliated with Mojang or Microsoft.", 5, height - 10, 0xFF6F6168);
+        Ui.text(ctx, "ElpisClient - 1.21.11", 5, height - 20, Ui.SOFT);
+        Ui.text(ctx, "Not affiliated with Mojang or Microsoft.", 5, height - 10, Ui.DIM);
     }
 
     private void openPacks() {
@@ -74,12 +80,17 @@ public class ElpisTitleScreen extends ElpisScreen {
     /** Bouton en verre : translucide, reflet en haut, fondu cerise au survol. */
     boolean glass(DrawContext ctx, int id, String label, int x, int y, int w, int h) {
         boolean hover = hov(x, y, w, h);
-        anim[id] += ((hover ? 1f : 0f) - anim[id]) * Math.min(1f, dt * 12f);
-        float t = anim[id];
-        Ui.rrect(ctx, x, y, w, h, 6, Ui.mix(0x55180A10, 0xB0E4163A, t));
-        Ui.rrect(ctx, x + 2, y + 1, w - 4, h / 2 - 1, 4, Ui.mix(0x14FFFFFF, 0x30FFFFFF, t));
-        Ui.rborder(ctx, x, y, w, h, 6, Ui.mix(0x40FFFFFF, 0xC0FF8A9C, t));
+        float t = hover(label, hover);
+        // Les boutons arrivent l'un apres l'autre
+        float in = appear(0.08f + id * 0.035f, 0.3f);
+        Ui.fade = in;
+        ctx.getMatrices().pushMatrix();
+        ctx.getMatrices().translate(0, (1 - in) * 10);
+        if (t > 0) Ui.glow(ctx, x, y, w, h, 9, Ui.alpha(Ui.ACCENT, (int) (0x80 * t)));
+        Ui.glass(ctx, x, y, w, h, 6, Ui.mix(Ui.GLASS, Ui.alpha(Ui.ACCENT, 0xE0), t), Ui.mix(0x40FFFFFF, Ui.alpha(Ui.ACCENT_LIGHT, 0xE0), t));
         Ui.ctext(ctx, label, x + w / 2, y + (h - 8) / 2, Ui.TEXT);
+        ctx.getMatrices().popMatrix();
+        Ui.fade = 1f;
         return pressed && hover;
     }
 

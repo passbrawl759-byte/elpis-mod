@@ -21,6 +21,10 @@ public abstract class FrameScreen extends ElpisScreen {
     protected int cw;
     protected int ch;
 
+    private static long lastFrame;
+    private static float navY = -1f;
+    private boolean moving;
+
     private boolean naming;
     private final TextBox presetBox = new TextBox("Preset name...");
 
@@ -54,10 +58,13 @@ public abstract class FrameScreen extends ElpisScreen {
 
     @Override
     protected void frame(DrawContext ctx) {
-        background(ctx, dt);
+        // En passant d'une page a l'autre, la fenetre ne bouge pas : seul le contenu arrive
+        if (age == 0f) moving = System.nanoTime() - lastFrame > 200_000_000L;
+        lastFrame = System.nanoTime();
+        float open = moving ? appear(0f, 0.24f) : 1f;
 
-        pw = Math.min(560, width - 16);
-        ph = Math.min(330, height - 16);
+        pw = Math.min(600, width - 16);
+        ph = Math.min(340, height - 16);
         px = (width - pw) / 2;
         py = (height - ph) / 2;
         sideW = pw < 440 ? 100 : 124;
@@ -76,50 +83,71 @@ public abstract class FrameScreen extends ElpisScreen {
         }
 
         // Fond de la fenetre
-        Ui.rrect(ctx, px, py, pw, ph, 8, Ui.PANEL);
-        Ui.rrect(ctx, px, py, sideW, ph, 8, Ui.SIDE);
-        ctx.fill(px + sideW - 8, py, px + sideW, py + ph, Ui.SIDE);
-        ctx.fill(px + sideW, py + 1, px + sideW + 1, py + ph - 1, 0x1FFFFFFF);
-        Ui.rborder(ctx, px, py, pw, ph, 8, 0x40FFFFFF);
+        ctx.getMatrices().pushMatrix();
+        ctx.getMatrices().translate(0, (1 - open) * 14);
+        Ui.fade = open;
+        Ui.glow(ctx, px, py, pw, ph, 18, 0x70000000);
+        Ui.rrect(ctx, px, py, pw, ph, 9, Ui.PANEL);
+        ctx.enableScissor(px, py, px + sideW, py + ph);
+        Ui.rrect(ctx, px, py, sideW + 40, ph, 9, Ui.SIDE);
+        ctx.disableScissor();
+        Ui.fill(ctx, px + sideW, py + 1, px + sideW + 1, py + ph - 1, 0x14FFFFFF);
+        Ui.rborder(ctx, px, py, pw, ph, 9, 0x38FFFFFF);
 
         sidebar(ctx);
+        float in = appear(0f, 0.2f);
+        ctx.getMatrices().translate(0, (1 - in) * 6);
+        Ui.fade = open * in;
         content(ctx);
+        ctx.getMatrices().popMatrix();
     }
 
     private void sidebar(DrawContext ctx) {
         // Logo
         int lh = 36;
+        Ui.glow(ctx, px + sideW / 2 - 8, py + 20, 16, 14, 22, Ui.alpha(Ui.ACCENT, 0x38));
         Ui.logo(ctx, px + (sideW - Ui.logoWidth(lh)) / 2, py + 9, lh);
 
         // Navigation
         int nx = px + 8;
         int nw = sideW - 16;
-        int ny = py + 54;
+        int ny = py + 52;
+        int hudY = py + ph - 38;
+        int setY = hudY - 20;
+        int newY = setY - 20;
+        // Le cadre de la page active glisse jusqu'a elle
+        int[] stops = {ny, ny + 20, ny + 40, setY};
+        float goal = stops[List.of("mods", "waypoints", "look", "settings").indexOf(page())] - py;
+        navY = navY < 0 || moving && age == 0f ? goal : to(navY, goal, 15f);
+        int ay = py + Math.round(navY);
+        Ui.glow(ctx, nx, ay, nw, 18, 6, Ui.alpha(Ui.ACCENT, 0x40));
+        Ui.rrect(ctx, nx, ay, nw, 18, 5, Ui.alpha(Ui.ACCENT, 0x58));
+        Ui.rborder(ctx, nx, ay, nw, 18, 5, Ui.alpha(Ui.ACCENT_LIGHT, 0xB0));
         if (navItem(ctx, "Mods", "mods", nx, ny, nw, page().equals("mods"))) {
             pending = () -> mc.setScreen(new ModsScreen(parent));
         }
-        ny += 21;
+        ny += 20;
         if (navItem(ctx, "Waypoints", "pin", nx, ny, nw, page().equals("waypoints"))) {
             pending = () -> mc.setScreen(new WaypointsScreen(parent));
+        }
+        ny += 20;
+        if (navItem(ctx, "Appearance", "look", nx, ny, nw, page().equals("look"))) {
+            pending = () -> mc.setScreen(new AppearanceScreen(parent));
         }
         ny += 25;
 
         // Presets
         Ui.text(ctx, "PRESETS", nx + 2, ny, Ui.DIM);
         ny += 12;
-        int bottom = py + ph - 8;
-        int countY = bottom - 8;
-        int hudY = countY - 22;
-        int setY = hudY - 20;
-        int newY = setY - 20;
+        int countY = py + ph - 16;
         List<String> names = PresetManager.names();
         if (names.isEmpty()) {
             if (!naming) {
-                String hint = "Save your current mod setup as a preset and switch between play styles in one click.";
+                String hint = "Save your mods as a preset, then switch in one click.";
                 int ty = ny;
-                for (String line : wrap(hint, nw - 4)) {
-                    if (ty + 9 > newY - 4) break;
-                    Ui.text(ctx, line, nx + 2, ty, 0xFF6F6168);
+                List<String> lines = Ui.wrap(hint, nw - 4);
+                if (ty + lines.size() * 10 <= newY) for (String line : lines) {
+                    Ui.text(ctx, line, nx + 2, ty, Ui.FAINT);
                     ty += 10;
                 }
             }
@@ -127,7 +155,7 @@ public abstract class FrameScreen extends ElpisScreen {
             for (String n : new ArrayList<>(names)) {
                 if (ny + 15 > newY - 4) break;
                 boolean hover = hov(nx, ny, nw, 15);
-                if (hover) Ui.rrect(ctx, nx, ny, nw, 15, 4, 0xFF1A0E13);
+                Ui.rrect(ctx, nx, ny, nw, 15, 4, Ui.mix(0x00FFFFFF, 0x18FFFFFF, hover("preset:" + n, hover)));
                 Ui.text(ctx, Ui.fit(n, nw - 20), nx + 5, ny + 4, hover ? 0xFFFFFFFF : 0xFFD8CCD1);
                 if (hover) {
                     boolean overX = hov(nx + nw - 14, ny, 14, 15);
@@ -172,32 +200,15 @@ public abstract class FrameScreen extends ElpisScreen {
 
     private boolean navItem(DrawContext ctx, String label, String icon, int x, int y, int w, boolean active) {
         boolean hover = hov(x, y, w, 18);
-        if (active) {
-            Ui.rrect(ctx, x, y, w, 18, 4, Ui.alpha(Ui.ACCENT, 0x40));
-            Ui.rborder(ctx, x, y, w, 18, 4, Ui.alpha(Ui.ACCENT, 0xA0));
-        } else {
-            Ui.rrect(ctx, x, y, w, 18, 4, hover ? Ui.CARD_HOVER : 0xFF140A0E);
-            Ui.rborder(ctx, x, y, w, 18, 4, hover ? Ui.BORDER_HOVER : 0x20FFFFFF);
-        }
-        int col = active ? 0xFFFFFFFF : (hover ? 0xFFFFFFFF : 0xFFD8CCD1);
-        Ui.icon(ctx, icon.equals("mods") ? "mods" : icon, x + 7, y + 5, active ? Ui.ACCENT_LIGHT : Ui.DIM);
-        Ui.text(ctx, label, x + 21, y + 5, col);
+        float hot = hover("nav:" + label, hover && !active);
+        Ui.rrect(ctx, x, y, w, 18, 5, Ui.mix(0x00FFFFFF, 0x16FFFFFF, hot));
+        int slide = Math.round(hot * 2);
+        Ui.icon(ctx, icon, x + 7 + slide, y + 5, active ? Ui.TEXT : Ui.mix(Ui.DIM, Ui.ACCENT_LIGHT, hot));
+        Ui.text(ctx, label, x + 21 + slide, y + 5, active || hover ? Ui.TEXT : Ui.SOFT);
         return pressed && hover && !active;
     }
 
-    private List<String> wrap(String s, int maxW) {
-        List<String> out = new ArrayList<>();
-        StringBuilder cur = new StringBuilder();
-        for (String word : s.split(" ")) {
-            String t = cur.length() == 0 ? word : cur + " " + word;
-            if (Ui.tw(t) > maxW && cur.length() > 0) {
-                out.add(cur.toString());
-                cur = new StringBuilder(word);
-            } else {
-                cur = new StringBuilder(t);
-            }
-        }
-        if (cur.length() > 0) out.add(cur.toString());
-        return out;
+    protected void scrollbar(DrawContext ctx, int gy, int gh, int contentH, int maxScroll, float scrollY) {
+        scrollbar(ctx, cx + cw - 3, gy, gh, contentH, maxScroll, scrollY);
     }
 }

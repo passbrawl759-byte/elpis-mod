@@ -4,31 +4,76 @@ import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.texture.NativeImage;
+import net.minecraft.client.texture.NativeImageBackedTexture;
+import net.minecraft.item.ItemStack;
 import net.minecraft.util.Identifier;
+import org.joml.Matrix3x2fStack;
 import org.lwjgl.glfw.GLFW;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 
 /** Couleurs et petits outils de dessin (rectangles arrondis, interrupteurs, logo...). */
 public final class Ui {
-    // Rouge cerise
-    public static final int ACCENT = 0xFFE4163A;
-    public static final int ACCENT_LIGHT = 0xFFFF5A73;
-    public static final int ACCENT_DARK = 0xFF8A0F25;
-    public static final int PANEL = 0xE60F0A0E;
-    public static final int SIDE = 0xF5090609;
-    public static final int CARD = 0xB8211319;
-    public static final int CARD_HOVER = 0xD02B1820;
-    public static final int FIELD = 0xFF0A0609;
-    public static final int BORDER = 0x30FFFFFF;
+    // Recalcules par theme() : rouge cerise par defaut
+    public static int ACCENT;
+    public static int ACCENT_LIGHT;
+    public static int ACCENT_DARK;
+    public static int PANEL;
+    public static int SIDE;
+    public static int CARD;
+    public static int CARD_HOVER;
+    public static int FIELD;
+    public static int BTN;
+    public static int ICON_BOX;
+    public static int GLASS;
+    public static int OFF;
+    public static final int BORDER = 0x26FFFFFF;
     public static final int BORDER_HOVER = 0x70FFFFFF;
+    public static final int SOFT = 0xFFD8CCD1;
+    public static final int FAINT = 0xFF8A7C84;
     public static final int TEXT = 0xFFFFFFFF;
-    public static final int DIM = 0xFF9C8A91;
-    public static final int OFF = 0xFF3A2D33;
+    public static final int DIM = 0xFFA8989F;
+
+    /** Transparence et arrondi de tout ce qui est dessine : regles par l'ecran en cours. */
+    static float fade = 1f;
+    static float round = 1f;
+
+    static {
+        theme(0xFFE4163A, 0.85f);
+    }
 
     public static final Identifier LOGO = Identifier.of("elpis", "textures/gui/logo.png");
     public static final int LOGO_W = 141;
     public static final int LOGO_H = 185;
 
     private Ui() {}
+
+    static void theme(int accent, float panel) {
+        ACCENT = accent;
+        ACCENT_LIGHT = mix(accent, 0xFFFFFFFF, 0.32f);
+        ACCENT_DARK = mix(accent, 0xFF000000, 0.42f);
+        PANEL = alpha(mix(0xFF0C0A0D, accent, 0.045f), (int) (255 * panel));
+        SIDE = alpha(mix(0xFF060507, accent, 0.03f), (int) (190 * panel));
+        CARD = alpha(mix(0xFF211C21, accent, 0.07f), 0xB0);
+        CARD_HOVER = alpha(mix(0xFF2E272D, accent, 0.12f), 0xD0);
+        FIELD = mix(0xFF0A080B, accent, 0.03f);
+        BTN = mix(0xFF151115, accent, 0.05f);
+        ICON_BOX = mix(0xFF141014, accent, 0.09f);
+        GLASS = alpha(mix(0xFF141014, accent, 0.07f), 0x9C);
+        OFF = mix(0xFF3A353B, accent, 0.06f);
+    }
+
+    private static int faded(int color) {
+        return fade >= 1f ? color : alpha(color, Math.round((color >>> 24) * Math.max(0f, fade)));
+    }
+
+    public static void fill(DrawContext c, int x0, int y0, int x1, int y1, int color) {
+        c.fill(x0, y0, x1, y1, faded(color));
+    }
 
     public static TextRenderer tr() {
         return MinecraftClient.getInstance().textRenderer;
@@ -39,15 +84,15 @@ public final class Ui {
     }
 
     public static void text(DrawContext c, String s, int x, int y, int color) {
-        c.drawText(tr(), s, x, y, color, false);
+        c.drawText(tr(), s, x, y, faded(color), false);
     }
 
     public static void textShadow(DrawContext c, String s, int x, int y, int color) {
-        c.drawText(tr(), s, x, y, color, true);
+        c.drawText(tr(), s, x, y, faded(color), true);
     }
 
     public static void ctext(DrawContext c, String s, int cx, int y, int color) {
-        c.drawText(tr(), s, cx - tw(s) / 2, y, color, false);
+        c.drawText(tr(), s, cx - tw(s) / 2, y, faded(color), false);
     }
 
     public static String fit(String s, int maxW) {
@@ -57,6 +102,23 @@ public final class Ui {
         int ew = tw(e);
         while (s.length() > 1 && tw(s) + ew > maxW) s = s.substring(0, s.length() - 1);
         return s + e;
+    }
+
+    /** Coupe un texte en lignes de maxW pixels. Renvoie toujours au moins une ligne. */
+    public static List<String> wrap(String s, int maxW) {
+        List<String> out = new ArrayList<>();
+        String cur = "";
+        for (String word : s.split(" ")) {
+            String t = cur.isEmpty() ? word : cur + " " + word;
+            if (tw(t) > maxW && !cur.isEmpty()) {
+                out.add(cur);
+                cur = word;
+            } else {
+                cur = t;
+            }
+        }
+        out.add(cur);
+        return out;
     }
 
     public static int mix(int a, int b, float t) {
@@ -72,82 +134,173 @@ public final class Ui {
         return (Math.max(0, Math.min(255, a)) << 24) | (color & 0xFFFFFF);
     }
 
-    // ---------- Rectangles arrondis ----------
+    // ---------- Formes lisses, dessinees au pixel reel de l'ecran ----------
 
-    private static int inset(int r, int i) {
-        double dy = r - i - 0.5;
-        double dx = Math.sqrt(Math.max(0, r * r - dy * dy));
-        return (int) Math.round(r - dx);
+    /** Un quart de forme (coin haut gauche) fabrique une fois par taille. */
+    private interface Shape {
+        double alpha(double distance);
     }
 
-    private static int rowInset(int r, int h, int row) {
-        if (r <= 0) return 0;
-        if (row < r) return inset(r, row);
-        if (row >= h - r) return inset(r, h - 1 - row);
-        return 0;
+    private static final Map<String, Identifier> SHAPES = new HashMap<>();
+
+    private static Identifier shape(String key, int size, Shape f) {
+        return SHAPES.computeIfAbsent(key, k -> {
+            NativeImage img = new NativeImage(size, size, false);
+            for (int y = 0; y < size; y++) {
+                for (int x = 0; x < size; x++) {
+                    double a = f.alpha(Math.hypot(size - x - 0.5, size - y - 0.5));
+                    img.setColorArgb(x, y, (int) Math.round(255 * Math.max(0, Math.min(1, a))) << 24 | 0xFFFFFF);
+                }
+            }
+            Identifier id = Identifier.of("elpis", "shape/" + k);
+            MinecraftClient.getInstance().getTextureManager().registerTexture(id, new NativeImageBackedTexture(() -> k, img));
+            return id;
+        });
+    }
+
+    /** Les quatre coins d'un rectangle, avec la meme image retournee. */
+    private static void corners(DrawContext c, Identifier id, int x0, int y0, int x1, int y1, int r, int size, int color) {
+        for (int i = 0; i < 4; i++) {
+            boolean right = (i & 1) == 1;
+            boolean low = i > 1;
+            c.drawTexture(RenderPipelines.GUI_TEXTURED, id, right ? x1 - r : x0, low ? y1 - r : y0,
+                    right ? size : 0, low ? size : 0, r, r, right ? -size : size, low ? -size : size, size, size, color);
+        }
+    }
+
+    private static float scale() {
+        return MinecraftClient.getInstance().getWindow().getScaleFactor();
+    }
+
+    private static void box(DrawContext c, int x, int y, int w, int h, int r, int color, boolean ring) {
+        color = faded(color);
+        if (w <= 0 || h <= 0 || (color >>> 24) == 0) return;
+        Matrix3x2fStack m = c.getMatrices();
+        float g = scale();
+        float s = m.m00 * g;
+        int x0 = Math.round(x * s + m.m20 * g);
+        int y0 = Math.round(y * s + m.m21 * g);
+        int x1 = Math.round((x + w) * s + m.m20 * g);
+        int y1 = Math.round((y + h) * s + m.m21 * g);
+        int line = Math.max(1, Math.round(s / 2));
+        int q = Math.max(0, Math.min(Math.round(r * round * s), Math.min(x1 - x0, y1 - y0) / 2));
+        if (ring && q <= line) q = 0;
+        int rad = q;
+        m.pushMatrix();
+        m.identity().scale(1f / g);
+        if (rad > 0) {
+            Identifier id = ring
+                    ? shape("r" + rad + "_" + line, rad, d -> Math.min(1, rad - d + 0.5) * (1 - Math.max(0, Math.min(1, rad - line - d + 0.5))))
+                    : shape("f" + rad, rad, d -> rad - d + 0.5);
+            corners(c, id, x0, y0, x1, y1, rad, rad, color);
+        }
+        if (ring) {
+            int side = Math.max(rad, line);
+            c.fill(x0 + rad, y0, x1 - rad, y0 + line, color);
+            c.fill(x0 + rad, y1 - line, x1 - rad, y1, color);
+            c.fill(x0, y0 + side, x0 + line, y1 - side, color);
+            c.fill(x1 - line, y0 + side, x1, y1 - side, color);
+        } else {
+            c.fill(x0 + rad, y0, x1 - rad, y1, color);
+            c.fill(x0, y0 + rad, x0 + rad, y1 - rad, color);
+            c.fill(x1 - rad, y0 + rad, x1, y1 - rad, color);
+        }
+        m.popMatrix();
     }
 
     public static void rrect(DrawContext c, int x, int y, int w, int h, int r, int color) {
-        if (w <= 0 || h <= 0 || (color >>> 24) == 0) return;
-        r = Math.min(r, Math.min(w, h) / 2);
-        if (r <= 0) {
-            c.fill(x, y, x + w, y + h, color);
-            return;
-        }
-        c.fill(x, y + r, x + w, y + h - r, color);
-        for (int i = 0; i < r; i++) {
-            int in = inset(r, i);
-            c.fill(x + in, y + i, x + w - in, y + i + 1, color);
-            c.fill(x + in, y + h - 1 - i, x + w - in, y + h - i, color);
-        }
+        box(c, x, y, w, h, r, color, false);
     }
 
     public static void rborder(DrawContext c, int x, int y, int w, int h, int r, int color) {
-        if (w <= 2 || h <= 2 || (color >>> 24) == 0) return;
-        r = Math.min(r, Math.min(w, h) / 2);
-        if (r <= 1) {
-            c.fill(x, y, x + w, y + 1, color);
-            c.fill(x, y + h - 1, x + w, y + h, color);
-            c.fill(x, y + 1, x + 1, y + h - 1, color);
-            c.fill(x + w - 1, y + 1, x + w, y + h - 1, color);
-            return;
-        }
-        for (int row = 0; row < r; row++) {
-            borderRow(c, x, y, w, h, r, row, color);
-            borderRow(c, x, y, w, h, r, h - 1 - row, color);
-        }
-        int mid0 = r;
-        int mid1 = h - r;
-        if (mid1 > mid0) {
-            c.fill(x, y + mid0, x + 1, y + mid1, color);
-            c.fill(x + w - 1, y + mid0, x + w, y + mid1, color);
-        }
+        if (w > 2 && h > 2) box(c, x, y, w, h, r, color, true);
     }
 
-    private static void borderRow(DrawContext c, int x, int y, int w, int h, int r, int row, int color) {
-        int a = rowInset(r, h, row);
-        if (row == 0 || row == h - 1) {
-            c.fill(x + a, y + row, x + w - a, y + row + 1, color);
-            return;
+    /** Lueur ou ombre douce qui deborde de spread pixels autour d'un rectangle. */
+    public static void glow(DrawContext c, int x, int y, int w, int h, int spread, int color) {
+        color = faded(color);
+        if ((color >>> 24) == 0) return;
+        int n = 64;
+        Identifier id = shape("glow", n, d -> Math.pow(Math.max(0, 1 - d / n), 1.6));
+        Matrix3x2fStack m = c.getMatrices();
+        float g = scale();
+        int in = Math.min(6, Math.min(w, h) / 2);
+        int x0 = Math.round((x - spread + m.m20) * g);
+        int y0 = Math.round((y - spread + m.m21) * g);
+        int x1 = Math.round((x + w + spread + m.m20) * g);
+        int y1 = Math.round((y + h + spread + m.m21) * g);
+        int r = Math.round((spread + in) * g);
+        m.pushMatrix();
+        m.identity().scale(1f / g);
+        corners(c, id, x0, y0, x1, y1, r, n, color);
+        int mw = x1 - x0 - 2 * r;
+        int mh = y1 - y0 - 2 * r;
+        if (mw > 0) {
+            c.drawTexture(RenderPipelines.GUI_TEXTURED, id, x0 + r, y0, n - 1, 0, mw, r, 1, n, n, n, color);
+            c.drawTexture(RenderPipelines.GUI_TEXTURED, id, x0 + r, y1 - r, n - 1, n, mw, r, 1, -n, n, n, color);
         }
-        int b = 1 + rowInset(r - 1, h - 2, row - 1);
-        int end = Math.max(a + 1, b);
-        c.fill(x + a, y + row, x + end, y + row + 1, color);
-        c.fill(x + w - end, y + row, x + w - a, y + row + 1, color);
+        if (mh > 0) {
+            c.drawTexture(RenderPipelines.GUI_TEXTURED, id, x0, y0 + r, 0, n - 1, r, mh, n, 1, n, n, color);
+            c.drawTexture(RenderPipelines.GUI_TEXTURED, id, x1 - r, y0 + r, n, n - 1, r, mh, -n, 1, n, n, color);
+        }
+        if (mw > 0 && mh > 0) c.fill(x0 + r, y0 + r, x1 - r, y1 - r, color);
+        m.popMatrix();
+    }
+
+    /** Petale lisse, pose avec la matrice en cours (elle peut tourner). */
+    static void petal(DrawContext c, int size, int color) {
+        Identifier id = SHAPES.computeIfAbsent("petal", k -> {
+            int n = 48;
+            NativeImage img = new NativeImage(n, n, false);
+            for (int y = 0; y < n; y++) {
+                for (int x = 0; x < n; x++) {
+                    double u = (x + 0.5) / n * 2 - 1, v = (y + 0.5) / n;
+                    double half = 0.62 * Math.sin(Math.PI * Math.pow(v, 0.75)) + 0.02;
+                    double notch = v < 0.16 ? Math.max(0, 0.16 - v - Math.abs(u) * 0.8) * 9 : 0;
+                    double a = Math.max(0, Math.min(1, (half - Math.abs(u)) * n / 3)) * (1 - Math.min(1, notch));
+                    int light = (int) (205 + 50 * (1 - v));
+                    img.setColorArgb(x, y, (int) (255 * a) << 24 | light << 16 | light << 8 | light);
+                }
+            }
+            Identifier tex = Identifier.of("elpis", "shape/petal");
+            MinecraftClient.getInstance().getTextureManager().registerTexture(tex, new Look.Smooth(img));
+            return tex;
+        });
+        c.drawTexture(RenderPipelines.GUI_TEXTURED, id, -size / 2, -size / 2, 0f, 0f, size, size, 48, 48, 48, 48, faded(color));
+    }
+
+    /** Icone d'objet Minecraft : grandit pendant le fondu, car le jeu ne sait pas la rendre transparente. */
+    public static void item(DrawContext c, ItemStack stack, int x, int y) {
+        if (fade < 0.05f) return;
+        c.getMatrices().pushMatrix();
+        c.getMatrices().translate(x + 8, y + 8);
+        c.getMatrices().scale(Math.min(1f, fade));
+        c.drawItem(stack, -8, -8);
+        c.getMatrices().popMatrix();
+    }
+
+    /** Verre : fond translucide, reflet en haut, contour fin. */
+    public static void glass(DrawContext c, int x, int y, int w, int h, int r, int color, int border) {
+        rrect(c, x, y, w, h, r, color);
+        rrect(c, x + 2, y + 1, w - 4, h / 2 - 1, Math.max(1, r - 2), 0x12FFFFFF);
+        rborder(c, x, y, w, h, r, border);
     }
 
     // ---------- Composants ----------
 
     /** Interrupteur 22x11. t = 0 (eteint) a 1 (allume). */
     public static void toggle(DrawContext c, int x, int y, float t) {
-        rrect(c, x, y, 22, 11, 5, mix(OFF, ACCENT, t));
-        int kx = x + 2 + Math.round(t * 11);
-        rrect(c, kx, y + 2, 7, 7, 3, 0xFFFFFFFF);
+        if (t > 0) glow(c, x, y, 22, 11, 5, alpha(ACCENT, (int) (0x50 * t)));
+        rrect(c, x, y, 22, 11, 99, mix(OFF, ACCENT, t));
+        // Le bouton s'etire un peu pendant le trajet
+        int stretch = Math.round(3 * (1 - Math.abs(2 * t - 1)));
+        int kx = x + 2 + Math.round(t * (11 - stretch));
+        rrect(c, kx, y + 2, 7 + stretch, 7, 99, 0xFFFFFFFF);
     }
 
     public static void logo(DrawContext c, int x, int y, int h) {
         int w = Math.round(h * (float) LOGO_W / LOGO_H);
-        c.drawTexture(RenderPipelines.GUI_TEXTURED, LOGO, x, y, 0f, 0f, w, h, w, h);
+        c.drawTexture(RenderPipelines.GUI_TEXTURED, LOGO, x, y, 0f, 0f, w, h, w, h, w, h, faded(0xFFFFFFFF));
     }
 
     public static int logoWidth(int h) {
@@ -158,8 +311,9 @@ public final class Ui {
         int w = tw(s) + 10;
         int x = Math.min(mx + 8, sw - w - 2);
         int y = Math.min(my + 10, sh - 16);
-        rrect(c, x, y, w, 14, 3, 0xF0140C10);
-        rborder(c, x, y, w, 14, 3, BORDER_HOVER);
+        glow(c, x, y, w, 14, 6, 0x60000000);
+        rrect(c, x, y, w, 14, 4, alpha(BTN, 0xF4));
+        rborder(c, x, y, w, 14, 4, BORDER_HOVER);
         text(c, s, x + 5, y + 3, TEXT);
     }
 
@@ -167,49 +321,74 @@ public final class Ui {
     public static void icon(DrawContext c, String kind, int x, int y, int col) {
         switch (kind) {
             case "mods":
-                c.fill(x, y + 1, x + 2, y + 3, col);
-                c.fill(x + 3, y + 1, x + 9, y + 3, col);
-                c.fill(x, y + 4, x + 2, y + 6, col);
-                c.fill(x + 3, y + 4, x + 9, y + 6, col);
-                c.fill(x, y + 7, x + 2, y + 9, col);
-                c.fill(x + 3, y + 7, x + 9, y + 9, col);
+                fill(c, x, y + 1, x + 2, y + 3, col);
+                fill(c, x + 3, y + 1, x + 9, y + 3, col);
+                fill(c, x, y + 4, x + 2, y + 6, col);
+                fill(c, x + 3, y + 4, x + 9, y + 6, col);
+                fill(c, x, y + 7, x + 2, y + 9, col);
+                fill(c, x + 3, y + 7, x + 9, y + 9, col);
                 break;
             case "pin":
-                c.fill(x + 3, y, x + 6, y + 1, col);
-                c.fill(x + 2, y + 1, x + 7, y + 5, col);
-                c.fill(x + 3, y + 5, x + 6, y + 7, col);
-                c.fill(x + 4, y + 7, x + 5, y + 9, col);
+                fill(c, x + 3, y, x + 6, y + 1, col);
+                fill(c, x + 2, y + 1, x + 7, y + 5, col);
+                fill(c, x + 3, y + 5, x + 6, y + 7, col);
+                fill(c, x + 4, y + 7, x + 5, y + 9, col);
                 break;
             case "gear":
-                c.fill(x, y + 1, x + 9, y + 2, col);
-                c.fill(x, y + 4, x + 9, y + 5, col);
-                c.fill(x, y + 7, x + 9, y + 8, col);
-                c.fill(x + 6, y, x + 8, y + 3, col);
-                c.fill(x + 2, y + 3, x + 4, y + 6, col);
-                c.fill(x + 5, y + 6, x + 7, y + 9, col);
+                fill(c, x, y + 1, x + 9, y + 2, col);
+                fill(c, x, y + 4, x + 9, y + 5, col);
+                fill(c, x, y + 7, x + 9, y + 8, col);
+                fill(c, x + 6, y, x + 8, y + 3, col);
+                fill(c, x + 2, y + 3, x + 4, y + 6, col);
+                fill(c, x + 5, y + 6, x + 7, y + 9, col);
                 break;
             case "hud":
-                c.fill(x, y, x + 4, y + 4, col);
-                c.fill(x + 5, y, x + 9, y + 4, col);
-                c.fill(x, y + 5, x + 4, y + 9, col);
-                c.fill(x + 5, y + 5, x + 9, y + 9, col);
+                fill(c, x, y, x + 4, y + 4, col);
+                fill(c, x + 5, y, x + 9, y + 4, col);
+                fill(c, x, y + 5, x + 4, y + 9, col);
+                fill(c, x + 5, y + 5, x + 9, y + 9, col);
                 break;
             case "plus":
-                c.fill(x + 4, y + 1, x + 5, y + 8, col);
-                c.fill(x + 1, y + 4, x + 8, y + 5, col);
+                fill(c, x + 4, y + 1, x + 5, y + 8, col);
+                fill(c, x + 1, y + 4, x + 8, y + 5, col);
                 break;
             case "back":
-                c.fill(x + 4, y, x + 6, y + 1, col);
-                c.fill(x + 3, y + 1, x + 5, y + 2, col);
-                c.fill(x + 2, y + 2, x + 4, y + 3, col);
-                c.fill(x + 1, y + 3, x + 3, y + 4, col);
-                c.fill(x + 1, y + 4, x + 3, y + 5, col);
-                c.fill(x + 2, y + 5, x + 4, y + 6, col);
-                c.fill(x + 3, y + 6, x + 5, y + 7, col);
-                c.fill(x + 4, y + 7, x + 6, y + 8, col);
+                fill(c, x + 4, y, x + 6, y + 1, col);
+                fill(c, x + 3, y + 1, x + 5, y + 2, col);
+                fill(c, x + 2, y + 2, x + 4, y + 3, col);
+                fill(c, x + 1, y + 3, x + 3, y + 4, col);
+                fill(c, x + 1, y + 4, x + 3, y + 5, col);
+                fill(c, x + 2, y + 5, x + 4, y + 6, col);
+                fill(c, x + 3, y + 6, x + 5, y + 7, col);
+                fill(c, x + 4, y + 7, x + 6, y + 8, col);
+                break;
+            case "star":
+                bitmap(c, x, y, col, "....#....", "...###...", "...###...", "#########", ".#######.", "..#####..", "..#####..", ".###.###.", ".#.....#.");
+                break;
+            case "look":
+                bitmap(c, x, y, col, "....#....", "...###...", "...###...", "..#####..", ".#######.", ".#######.", ".#######.", ".#######.", "..#####..");
+                break;
+            case "Grid":
+                bitmap(c, x, y, col, "####.####", "####.####", "####.####", ".........", ".........", "####.####", "####.####", "####.####");
+                break;
+            case "Compact":
+                bitmap(c, x, y, col, "####.####", "####.####", ".........", "####.####", "####.####", ".........", "####.####", "####.####");
+                break;
+            case "List":
+                bitmap(c, x, y, col, "#########", "#########", ".........", "#########", "#########", ".........", "#########", "#########");
                 break;
             default:
                 break;
+        }
+    }
+
+    private static void bitmap(DrawContext c, int x, int y, int col, String... rows) {
+        for (int j = 0; j < rows.length; j++) {
+            for (int i = 0; i < rows[j].length(); i++) {
+                int start = i;
+                while (i < rows[j].length() && rows[j].charAt(i) == '#') i++;
+                if (i > start) fill(c, x + start, y + j, x + i, y + j + 1, col);
+            }
         }
     }
 

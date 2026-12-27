@@ -14,6 +14,11 @@ dependencies {
     mappings "net.fabricmc:yarn:${project.yarn_mappings}:v2"
     modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
     modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
+
+    // Icones Modrinth : la plupart sont en WebP, que Java et Minecraft ne lisent pas
+    ['imageio:imageio-webp', 'imageio:imageio-core', 'imageio:imageio-metadata', 'common:common-lang', 'common:common-io', 'common:common-image'].each {
+        include implementation("com.twelvemonkeys.${it}:3.12.0")
+    }
 }
 
 processResources {

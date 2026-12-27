@@ -110,7 +110,7 @@ public class WaypointsScreen extends FrameScreen {
         int maxScroll = Math.max(0, contentH - gh);
         if (hov(cx, gy, cw, gh) && scroll != 0) scrollTarget -= (float) scroll * 26f;
         scrollTarget = Math.max(0, Math.min(maxScroll, scrollTarget));
-        scrollY += (scrollTarget - scrollY) * Math.min(1f, dt * 16f);
+        scrollY = to(scrollY, scrollTarget, 16f);
         if (Math.abs(scrollTarget - scrollY) < 0.3f) scrollY = scrollTarget;
 
         if (all.isEmpty()) {
@@ -152,13 +152,13 @@ public class WaypointsScreen extends FrameScreen {
                     dirty = true;
                 }
                 boolean eh = hov(ex, y + 7, 30, 16);
-                Ui.rrect(ctx, ex, y + 7, 30, 16, 4, eh ? Ui.CARD_HOVER : 0xFF140A0E);
+                Ui.rrect(ctx, ex, y + 7, 30, 16, 4, eh ? Ui.CARD_HOVER : Ui.BTN);
                 Ui.rborder(ctx, ex, y + 7, 30, 16, 4, eh ? Ui.BORDER_HOVER : Ui.BORDER);
                 Ui.ctext(ctx, "Edit", ex + 15, y + 11, 0xFFFFFFFF);
                 if (inArea && pressed && eh) toEdit = w;
 
                 boolean dh = hov(dx, y + 7, 22, 16);
-                Ui.rrect(ctx, dx, y + 7, 22, 16, 4, dh ? Ui.alpha(Ui.ACCENT, 0x70) : 0xFF140A0E);
+                Ui.rrect(ctx, dx, y + 7, 22, 16, 4, dh ? Ui.alpha(Ui.ACCENT, 0x70) : Ui.BTN);
                 Ui.rborder(ctx, dx, y + 7, 22, 16, 4, dh ? Ui.ACCENT : Ui.BORDER);
                 Ui.ctext(ctx, "x", dx + 11, y + 11, 0xFFFFFFFF);
                 if (inArea && pressed && dh) toDelete = w;
@@ -171,11 +171,7 @@ public class WaypointsScreen extends FrameScreen {
         if (toDelete != null) WaypointManager.remove(toDelete);
         if (toEdit != null) open(toEdit, false);
 
-        if (maxScroll > 0) {
-            int barH = Math.max(18, gh * gh / contentH);
-            int barY = gy + Math.round((gh - barH) * (scrollY / maxScroll));
-            Ui.rrect(ctx, cx + cw - 3, barY, 3, barH, 1, Ui.alpha(Ui.ACCENT, 0xC0));
-        }
+        scrollbar(ctx, gy, gh, contentH, maxScroll, scrollY);
     }
 
     private WaypointManager.Waypoint blank() {
@@ -196,7 +192,7 @@ public class WaypointsScreen extends FrameScreen {
         WaypointManager.Waypoint w = edit;
 
         boolean backHover = hov(cx, cy, 24, 20);
-        Ui.rrect(ctx, cx, cy, 24, 20, 5, backHover ? Ui.CARD_HOVER : 0xFF140A0E);
+        Ui.rrect(ctx, cx, cy, 24, 20, 5, backHover ? Ui.CARD_HOVER : Ui.BTN);
         Ui.rborder(ctx, cx, cy, 24, 20, 5, backHover ? Ui.BORDER_HOVER : Ui.BORDER);
         Ui.icon(ctx, "back", cx + 8, cy + 6, 0xFFFFFFFF);
         if (pressed && backHover) {
@@ -268,7 +264,7 @@ public class WaypointsScreen extends FrameScreen {
             int bx = dxs + i * (dw + 4);
             boolean sel = DIMS[i].equals(w.dim);
             boolean hover = hov(bx, y + 3, dw, rowH - 6);
-            Ui.rrect(ctx, bx, y + 3, dw, rowH - 6, 4, sel ? Ui.alpha(Ui.ACCENT, 0x55) : (hover ? Ui.CARD_HOVER : 0xFF140A0E));
+            Ui.rrect(ctx, bx, y + 3, dw, rowH - 6, 4, sel ? Ui.alpha(Ui.ACCENT, 0x55) : (hover ? Ui.CARD_HOVER : Ui.BTN));
             Ui.rborder(ctx, bx, y + 3, dw, rowH - 6, 4, sel ? Ui.ACCENT : Ui.BORDER);
             Ui.ctext(ctx, DIM_NAMES[i], bx + dw / 2, y + 7, 0xFFFFFFFF);
             if (pressed && hover) {
@@ -302,7 +298,7 @@ public class WaypointsScreen extends FrameScreen {
                 dirty = true;
             }
         } else {
-            Ui.rrect(ctx, cx, y, bw, 20, 4, 0xFF140A0E);
+            Ui.rrect(ctx, cx, y, bw, 20, 4, Ui.BTN);
             Ui.ctext(ctx, "Use my position", cx + bw / 2, y + 6, 0xFF5A4D53);
         }
         if (button(ctx, "Delete", cx + bw + gap, y, bw, 20, false)) {
@@ -329,7 +325,7 @@ public class WaypointsScreen extends FrameScreen {
                 x += vw + 3;
             }
             boolean hover = hov(x, y + 3, bw, rowH - 6);
-            Ui.rrect(ctx, x, y + 3, bw, rowH - 6, 4, hover ? Ui.CARD_HOVER : 0xFF140A0E);
+            Ui.rrect(ctx, x, y + 3, bw, rowH - 6, 4, hover ? Ui.CARD_HOVER : Ui.BTN);
             Ui.rborder(ctx, x, y + 3, bw, rowH - 6, 4, hover ? Ui.BORDER_HOVER : Ui.BORDER);
             Ui.ctext(ctx, names[i], x + bw / 2, y + 7, 0xFFFFFFFF);
             if (pressed && hover) {

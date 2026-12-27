@@ -69,15 +69,15 @@ public class SkinScreen extends ElpisScreen {
 
     @Override
     protected void frame(DrawContext ctx) {
-        parent.landscape(ctx);
         int cols = 5, cw = 56, ch = 84, gap = 4;
         int rows = Math.max(1, Math.min((skins.size() + cols - 1) / cols, (height - 70) / (ch + gap)));
         int pw = cols * (cw + gap) + 12;
         int ph = rows * (ch + gap) + 42;
         int px = (width - pw) / 2;
         int py = Math.max(2, (height - ph - 24) / 2);
-        Ui.rrect(ctx, px, py, pw, ph, 8, 0x90180A10);
-        Ui.rborder(ctx, px, py, pw, ph, 8, 0x50FFFFFF);
+        Ui.glow(ctx, px, py, pw, ph, 16, 0x60000000);
+        Ui.rrect(ctx, px, py, pw, ph, 9, Ui.PANEL);
+        Ui.rborder(ctx, px, py, pw, ph, 9, 0x38FFFFFF);
         Ui.ctext(ctx, "Skins", width / 2, py + 9, Ui.TEXT);
 
         int max = Math.max(0, (skins.size() + cols - 1) / cols - rows);
@@ -87,8 +87,8 @@ public class SkinScreen extends ElpisScreen {
             int x = px + 8 + (i % cols) * (cw + gap);
             int y = py + 24 + (i / cols - row) * (ch + gap);
             boolean hover = hov(x, y, cw, ch);
-            Ui.rrect(ctx, x, y, cw, ch, 5, hover ? 0x80501020 : 0x50000000);
-            Ui.rborder(ctx, x, y, cw, ch, 5, hover ? 0xC0FF8A9C : 0x30FFFFFF);
+            Ui.rrect(ctx, x, y, cw, ch, 5, hover ? Ui.CARD_HOVER : 0x50000000);
+            Ui.rborder(ctx, x, y, cw, ch, 5, hover ? Ui.alpha(Ui.ACCENT_LIGHT, 0xC0) : 0x30FFFFFF);
             preview(ctx, s, x + (cw - 32) / 2, y + 5);
             Ui.ctext(ctx, Ui.fit(s.name(), cw - 4), x + cw / 2, y + ch - 11, Ui.TEXT);
             if (clicked(x, y, cw, ch) && !busy) wear(s);

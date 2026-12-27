@@ -33,6 +33,7 @@ public class ElpisClient implements ClientModInitializer {
             mc.setScreen(new ElpisTitleScreen());
         }
 
+        Look.tick(mc);
         CosmeticManager.tick(mc);
         ModRegistry.tickAll(mc);
 

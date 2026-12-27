@@ -37,17 +37,16 @@ public class ModSettingsScreen extends FrameScreen {
         return false;
     }
 
-    @Override
-    protected void content(DrawContext ctx) {
+    protected void header(DrawContext ctx) {
         // En-tete : retour, icone, nom, interrupteur
         boolean backHover = hov(cx, cy, 24, 20);
-        Ui.rrect(ctx, cx, cy, 24, 20, 5, backHover ? Ui.CARD_HOVER : 0xFF140A0E);
+        Ui.rrect(ctx, cx, cy, 24, 20, 5, backHover ? Ui.CARD_HOVER : Ui.BTN);
         Ui.rborder(ctx, cx, cy, 24, 20, 5, backHover ? Ui.BORDER_HOVER : Ui.BORDER);
         Ui.icon(ctx, "back", cx + 8, cy + 6, 0xFFFFFFFF);
         if (pressed && backHover) pending = () -> mc.setScreen(new ModsScreen(parent));
 
-        Ui.rrect(ctx, cx + 30, cy - 1, 22, 22, 5, 0xFF150A0F);
-        ctx.drawItem(mod.stack(), cx + 33, cy + 2);
+        Ui.rrect(ctx, cx + 30, cy - 1, 22, 22, 5, Ui.ICON_BOX);
+        Ui.item(ctx, mod.stack(), cx + 33, cy + 2);
         int tx = cx + cw - 30;
         Ui.textShadow(ctx, Ui.fit(mod.name, tx - cx - 62), cx + 58, cy + 2, 0xFFFFFFFF);
         String d = (mod.working() ? "" : "[soon] ") + mod.desc;
@@ -55,9 +54,22 @@ public class ModSettingsScreen extends FrameScreen {
 
         float target = mod.enabled ? 1f : 0f;
         if (mod.anim < 0) mod.anim = target;
-        mod.anim += (target - mod.anim) * Math.min(1f, dt * 16f);
+        mod.anim = to(mod.anim, target, 14f);
         Ui.toggle(ctx, tx, cy + 5, mod.anim);
         if (clicked(tx - 3, cy, 28, 22)) ModRegistry.toggle(mod);
+    }
+
+    /** Bloc en plus, sous les reglages. */
+    protected int extraH() {
+        return 0;
+    }
+
+    protected void extra(DrawContext ctx, int x, int y, int w, boolean inArea) {
+    }
+
+    @Override
+    protected void content(DrawContext ctx) {
+        header(ctx);
 
         int gy = cy + 32;
         int gh = cy + ch - gy;
@@ -75,7 +87,7 @@ public class ModSettingsScreen extends FrameScreen {
         int n = mod.settings.size();
         int contentH = 0;
         if (previewH > 0) contentH += previewH + gap;
-        contentH += n * (rowH + gap);
+        contentH += n * (rowH + gap) + extraH();
         if (mod.isHud()) contentH += 22 + gap;
         if (n > 0) contentH += 22 + gap;
         if (n == 0 && previewH == 0) contentH = 30;
@@ -83,7 +95,7 @@ public class ModSettingsScreen extends FrameScreen {
 
         if (hov(cx, gy, cw, gh) && scroll != 0) scrollTarget -= (float) scroll * 24f;
         scrollTarget = Math.max(0, Math.min(maxScroll, scrollTarget));
-        scrollY += (scrollTarget - scrollY) * Math.min(1f, dt * 16f);
+        scrollY = to(scrollY, scrollTarget, 16f);
         if (Math.abs(scrollTarget - scrollY) < 0.3f) scrollY = scrollTarget;
 
         // Touche en cours de choix
@@ -118,7 +130,7 @@ public class ModSettingsScreen extends FrameScreen {
         if (previewH > 0) {
             Ui.rrect(ctx, cx, y, rw, previewH, 5, Ui.CARD);
             Ui.rborder(ctx, cx, y, rw, previewH, 5, Ui.BORDER);
-            Ui.text(ctx, "Preview", cx + rw - Ui.tw("Preview") - 6, y + 5, 0xFF6F6168);
+            Ui.text(ctx, "Preview", cx + rw - Ui.tw("Preview") - 6, y + 5, Ui.FAINT);
             ctx.getMatrices().pushMatrix();
             ctx.getMatrices().translate(cx + 10f, y + 8f);
             ctx.getMatrices().scale(mod.scale(), mod.scale());
@@ -136,6 +148,10 @@ public class ModSettingsScreen extends FrameScreen {
             y += rowH + gap;
         }
 
+        if (extraH() > 0) {
+            extra(ctx, cx, y, rw, inArea);
+            y += extraH();
+        }
         if (mod.isHud()) {
             int bw = (rw - gap) / 2;
             if (inArea && button(ctx, "Edit position", cx, y, bw, 20, true)) {
@@ -163,11 +179,7 @@ public class ModSettingsScreen extends FrameScreen {
         }
         ctx.disableScissor();
 
-        if (maxScroll > 0) {
-            int barH = Math.max(18, gh * gh / contentH);
-            int barY = gy + Math.round((gh - barH) * (scrollY / maxScroll));
-            Ui.rrect(ctx, cx + cw - 3, barY, 3, barH, 1, Ui.alpha(Ui.ACCENT, 0xC0));
-        }
+        scrollbar(ctx, gy, gh, contentH, maxScroll, scrollY);
     }
 
     private void row(DrawContext ctx, Setting s, int x, int y, int w, int h, boolean inArea) {
@@ -179,7 +191,7 @@ public class ModSettingsScreen extends FrameScreen {
 
         switch (s.type) {
             case BOOL: {
-                Ui.toggle(ctx, right - 22, cyMid - 5, s.bool() ? 1f : 0f);
+                Ui.toggle(ctx, right - 22, cyMid - 5, hover("set:" + s.id, s.bool()));
                 if (inArea && clicked(right - 26, y, 30, h)) {
                     s.set(s.bool() ? 0 : 1);
                     ElpisConfig.save();
@@ -190,10 +202,12 @@ public class ModSettingsScreen extends FrameScreen {
                 int trackW = Math.min(96, w / 2 - 50);
                 int trackX = right - trackW;
                 double f = (s.value - s.min) / (s.max - s.min);
-                Ui.rrect(ctx, trackX, cyMid - 2, trackW, 4, 2, 0xFF3A2D33);
+                Ui.rrect(ctx, trackX, cyMid - 2, trackW, 4, 2, Ui.OFF);
                 Ui.rrect(ctx, trackX, cyMid - 2, Math.max(4, (int) (trackW * f)), 4, 2, Ui.ACCENT);
                 int kx = trackX + (int) (trackW * f) - 3;
-                Ui.rrect(ctx, kx, cyMid - 4, 7, 8, 3, 0xFFFFFFFF);
+                float grab = hover("knob:" + s.id, dragging == s || inArea && hov(trackX - 4, y, trackW + 8, h));
+                Ui.glow(ctx, kx, cyMid - 4, 8, 8, 5, Ui.alpha(Ui.ACCENT, (int) (0x90 * grab)));
+                Ui.rrect(ctx, kx, cyMid - 4, 8, 8, 99, 0xFFFFFFFF);
                 String v = s.display();
                 Ui.text(ctx, v, trackX - 8 - Ui.tw(v), y + (h - 8) / 2, Ui.DIM);
                 if (inArea && clicked(trackX - 4, y, trackW + 8, h)) {
@@ -206,15 +220,16 @@ public class ModSettingsScreen extends FrameScreen {
             case COLOR: {
                 int sz = 10;
                 int g = 2;
-                int totalW = Setting.PALETTE.length * (sz + g) - g;
+                int totalW = s.palette.length * (sz + g) - g;
                 int sx = right - totalW;
-                for (int i = 0; i < Setting.PALETTE.length; i++) {
-                    int c = Setting.PALETTE[i];
+                for (int i = 0; i < s.palette.length; i++) {
+                    int c = s.palette[i];
                     int bx = sx + i * (sz + g);
                     boolean sel = s.color() == c;
                     Ui.rrect(ctx, bx, cyMid - 5, sz, sz, 3, c);
                     if (sel) Ui.rborder(ctx, bx - 1, cyMid - 6, sz + 2, sz + 2, 3, 0xFFFFFFFF);
                     else Ui.rborder(ctx, bx, cyMid - 5, sz, sz, 3, 0x40FFFFFF);
+                    if (inArea && s.palette == Look.COLORS && hov(bx, cyMid - 5, sz, sz)) tooltip = Look.NAMES[i];
                     if (inArea && clicked(bx, cyMid - 5, sz, sz)) {
                         s.set((double) (c & 0xFFFFFFFFL));
                         ElpisConfig.save();
@@ -227,8 +242,8 @@ public class ModSettingsScreen extends FrameScreen {
                 int bx = right - vw - 28;
                 boolean h1 = hov(bx, y + 3, 13, h - 6);
                 boolean h2 = hov(right - 13, y + 3, 13, h - 6);
-                Ui.rrect(ctx, bx, y + 3, 13, h - 6, 3, h1 ? Ui.CARD_HOVER : 0xFF140A0E);
-                Ui.rrect(ctx, right - 13, y + 3, 13, h - 6, 3, h2 ? Ui.CARD_HOVER : 0xFF140A0E);
+                Ui.rrect(ctx, bx, y + 3, 13, h - 6, 3, h1 ? Ui.CARD_HOVER : Ui.BTN);
+                Ui.rrect(ctx, right - 13, y + 3, 13, h - 6, 3, h2 ? Ui.CARD_HOVER : Ui.BTN);
                 Ui.ctext(ctx, "<", bx + 6, y + (h - 8) / 2, 0xFFFFFFFF);
                 Ui.ctext(ctx, ">", right - 6, y + (h - 8) / 2, 0xFFFFFFFF);
                 Ui.ctext(ctx, s.choice(), bx + 13 + (vw + 2) / 2, y + (h - 8) / 2, Ui.ACCENT_LIGHT);
@@ -243,7 +258,7 @@ public class ModSettingsScreen extends FrameScreen {
                 int bx = right - bw;
                 boolean hover = hov(bx, y + 3, bw, h - 6);
                 boolean listen = listening == s;
-                Ui.rrect(ctx, bx, y + 3, bw, h - 6, 4, listen ? Ui.alpha(Ui.ACCENT, 0x55) : (hover ? Ui.CARD_HOVER : 0xFF140A0E));
+                Ui.rrect(ctx, bx, y + 3, bw, h - 6, 4, listen ? Ui.alpha(Ui.ACCENT, 0x55) : (hover ? Ui.CARD_HOVER : Ui.BTN));
                 Ui.rborder(ctx, bx, y + 3, bw, h - 6, 4, listen ? Ui.ACCENT : Ui.BORDER);
                 Ui.ctext(ctx, listen ? "> Press a key <" : Ui.fit(s.display(), bw - 6), bx + bw / 2, y + (h - 8) / 2, 0xFFFFFFFF);
                 if (inArea && pressed && hover) listening = s;

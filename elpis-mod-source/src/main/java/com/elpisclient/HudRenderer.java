@@ -64,6 +64,8 @@ public final class HudRenderer {
 
     /** Dessine le contenu du widget a l'origine (0,0) et memorise sa taille. */
     public static void drawContent(DrawContext ctx, MinecraftClient mc, ElpisModule m, boolean sample, boolean measure) {
+        float round = Ui.round;
+        Ui.round = 1f;
         boolean live = mc.player != null && mc.world != null;
         int[] wh = null;
         if (m.drawFn != null) {
@@ -83,6 +85,7 @@ public final class HudRenderer {
         } else if (sample) {
             wh = drawText(ctx, m, m.name);
         }
+        Ui.round = round;
         if (measure && wh != null && wh[0] > 0 && wh[1] > 0) {
             m.lastW = wh[0];
             m.lastH = wh[1];

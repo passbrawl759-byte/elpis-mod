@@ -2,8 +2,10 @@ package com.elpisclient;
 
 import com.google.gson.*;
 import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.util.Identifier;
 
 import java.net.URI;
 import java.net.URLEncoder;
@@ -27,13 +29,15 @@ public class AddModsScreen extends ElpisScreen {
     private final TextBox search = new TextBox("Search Modrinth...");
     private final List<JsonObject> results = new ArrayList<>();
     private final Set<String> installed = new HashSet<>();
-    private final float[] anim = new float[40];
     private String status = "Loading...";
     private String asked = "";
     private String busy;
     private long typedAt;
     private int request;
     private float scrollY;
+    private float scrollTarget;
+    private float shownAt;
+    private boolean loading;
 
     public AddModsScreen(Screen parent) {
         super("Add Mods");
@@ -50,10 +54,11 @@ public class AddModsScreen extends ElpisScreen {
 
     @Override
     public void close() {
+        Icons.clear();
         mc.setScreen(parent);
     }
 
-    private static byte[] fetch(String url, String body) throws Exception {
+    static byte[] fetch(String url, String body) throws Exception {
         HttpRequest.Builder b = HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(60))
                 .header("User-Agent", "ElpisClient (discord.gg/64TJqes42s)");
         if (body != null) b.header("Content-Type", "application/json").POST(HttpRequest.BodyPublishers.ofString(body));
@@ -99,6 +104,7 @@ public class AddModsScreen extends ElpisScreen {
         int mine = ++request;
         asked = query;
         status = "Searching...";
+        loading = true;
         String facets = "[[\"project_type:mod\"],[\"categories:fabric\"],[\"versions:" + GAME
                 + "\"],[\"client_side:required\",\"client_side:optional\"]]";
         String url = API + "search?limit=40&index=" + (query.isEmpty() ? "downloads" : "relevance")
@@ -108,14 +114,18 @@ public class AddModsScreen extends ElpisScreen {
                 JsonArray hits = json(url, null).getAsJsonObject().getAsJsonArray("hits");
                 mc.execute(() -> {
                     if (mine != request) return;
+                    loading = false;
                     results.clear();
                     hits.forEach(h -> results.add(h.getAsJsonObject()));
-                    scrollY = 0;
+                    scrollY = scrollTarget = 0;
+                    shownAt = age;
                     status = results.isEmpty() ? "No mod found." : "";
                 });
             } catch (Exception e) {
                 mc.execute(() -> {
-                    if (mine == request) status = "Modrinth unreachable. Press Enter to retry.";
+                    if (mine != request) return;
+                    loading = false;
+                    status = "Modrinth unreachable. Press Enter to retry.";
                 });
             }
         });
@@ -197,60 +207,112 @@ public class AddModsScreen extends ElpisScreen {
         });
     }
 
+    private static String count(long n) {
+        if (n >= 1_000_000) return String.format(Locale.ROOT, "%.1fM", n / 1e6);
+        if (n >= 1_000) return n / 1_000 + "K";
+        return String.valueOf(n);
+    }
+
     @Override
     protected void frame(DrawContext ctx) {
-        background(ctx, dt);
-        int pw = Math.min(520, width - 16), ph = Math.min(320, height - 16);
+        float open = appear(0f, 0.24f);
+        int pw = Math.min(600, width - 16), ph = Math.min(340, height - 16);
         int px = (width - pw) / 2, py = (height - ph) / 2;
-        Ui.rrect(ctx, px, py, pw, ph, 8, Ui.PANEL);
-        Ui.rborder(ctx, px, py, pw, ph, 8, 0x40FFFFFF);
-        if (button(ctx, "Back", px + 10, py + 10, 40, 16, false)) pending = this::close;
-        Ui.textShadow(ctx, "Add Mods", px + 58, py + 14, Ui.TEXT);
+        ctx.getMatrices().pushMatrix();
+        ctx.getMatrices().translate(0, (1 - open) * 14);
+        Ui.fade = open;
+        Ui.glow(ctx, px, py, pw, ph, 18, 0x70000000);
+        Ui.rrect(ctx, px, py, pw, ph, 9, Ui.PANEL);
+        Ui.rborder(ctx, px, py, pw, ph, 9, 0x38FFFFFF);
+        if (button(ctx, "Back", px + 10, py + 10, 40, 18, false)) pending = this::close;
+        Ui.textShadow(ctx, "Add Mods", px + 60, py + 10, Ui.TEXT);
+        Ui.text(ctx, "From Modrinth, for " + GAME, px + 60, py + 21, Ui.DIM);
 
-        int sw = Math.min(200, pw - 130);
+        int sw = Math.min(200, pw - 180);
         int sx = px + pw - sw - 10;
-        if (pressed) search.focused = hov(sx, py + 10, sw, 16);
+        if (pressed) search.focused = hov(sx, py + 10, sw, 18);
         String before = search.text;
         boolean enter = search.update();
         if (!before.equals(search.text)) typedAt = System.currentTimeMillis();
         String q = search.text.trim();
         if (enter || (!q.equals(asked) && System.currentTimeMillis() - typedAt > 450)) load(q);
-        search.draw(ctx, sx, py + 10, sw, 16);
+        search.draw(ctx, sx, py + 10, sw, 18);
 
-        int gy = py + 34, gh = ph - 56, cardH = 36;
-        int cardW = (pw - 26) / 2;
-        int max = Math.max(0, (results.size() + 1) / 2 * (cardH + 6) - gh);
-        scrollY = Math.max(0, Math.min(max, scrollY - (float) scroll * 28f));
-        ctx.enableScissor(px + 10, gy, px + pw - 10, gy + gh);
-        for (int i = 0; i < results.size(); i++) {
-            int x = px + 10 + (i % 2) * (cardW + 6);
-            int y = gy + (i / 2) * (cardH + 6) - Math.round(scrollY);
-            if (y + cardH < gy || y > gy + gh) continue;
-            JsonObject m = results.get(i);
-            String id = m.get("project_id").getAsString();
-            String title = m.get("title").getAsString();
-            boolean hover = hov(x, y, cardW, cardH) && hov(px, gy, pw, gh);
-            anim[i] += ((hover ? 1f : 0f) - anim[i]) * Math.min(1f, dt * 12f);
-            Ui.rrect(ctx, x, y, cardW, cardH, 5, Ui.mix(Ui.CARD, Ui.CARD_HOVER, anim[i]));
-            Ui.rborder(ctx, x, y, cardW, cardH, 5, Ui.mix(Ui.BORDER, Ui.ACCENT, anim[i]));
-            Ui.rrect(ctx, x + 5, y + 5, 26, 26, 5, Ui.ACCENT_DARK);
-            Ui.ctext(ctx, title.substring(0, 1).toUpperCase(), x + 18, y + 14, Ui.TEXT);
-            int bx = x + cardW - 49;
-            int tw = bx - x - 41;
-            Ui.text(ctx, Ui.fit(title, tw), x + 36, y + 8, Ui.TEXT);
-            Ui.text(ctx, Ui.fit(m.get("description").getAsString(), tw), x + 36, y + 21, Ui.DIM);
-            if (installed.contains(id)) {
-                Ui.ctext(ctx, "Added", bx + 22, y + 14, Ui.ACCENT_LIGHT);
-            } else {
-                boolean click = button(ctx, id.equals(busy) ? "..." : "Add", bx, y + 10, 44, 16, true);
-                if (click && hover && busy == null) install(id, m.get("slug").getAsString(), title);
+        int gy = py + 38, gh = ph - 62, cardH = 44, gap = 6;
+        int cols = pw >= 380 ? 2 : 1;
+        int cardW = (pw - 28 - gap * (cols - 1)) / cols;
+        int contentH = (results.size() + cols - 1) / cols * (cardH + gap) - gap;
+        int max = Math.max(0, contentH - gh);
+        scrollTarget = Math.max(0, Math.min(max, scrollTarget - (float) scroll * 34f));
+        scrollY = to(scrollY, scrollTarget, 16f);
+        boolean inArea = hov(px, gy, pw, gh);
+        ctx.enableScissor(px + 4, gy - 1, px + pw - 4, gy + gh);
+        if (loading && results.isEmpty()) {
+            // Cartes vides qui respirent pendant la recherche
+            float pulse = 0.55f + 0.25f * (float) Math.sin(age * 4);
+            for (int i = 0; i < cols * (gh / (cardH + gap) + 1); i++) {
+                int x = px + 10 + i % cols * (cardW + gap), y = gy + i / cols * (cardH + gap);
+                Ui.fade = open * pulse;
+                Ui.rrect(ctx, x, y, cardW, cardH, 6, Ui.CARD);
+                Ui.rrect(ctx, x + 7, y + 7, 30, 30, 6, 0x18FFFFFF);
+                Ui.rrect(ctx, x + 44, y + 11, cardW / 3, 7, 3, 0x18FFFFFF);
+                Ui.rrect(ctx, x + 44, y + 25, cardW / 2, 6, 3, 0x10FFFFFF);
             }
-            if (hover) tooltip = null;
+        }
+        for (int i = 0; i < results.size(); i++) {
+            int y = gy + i / cols * (cardH + gap) - Math.round(scrollY);
+            if (y + cardH < gy || y > gy + gh) continue;
+            float in = appear(shownAt + Math.min(i, 12) * 0.02f, 0.22f);
+            Ui.fade = open * in * (loading ? 0.5f : 1f);
+            ctx.getMatrices().pushMatrix();
+            ctx.getMatrices().translate(0, (1 - in) * 8);
+            card(ctx, results.get(i), px + 10 + i % cols * (cardW + gap), y, cardW, cardH, inArea);
+            ctx.getMatrices().popMatrix();
         }
         ctx.disableScissor();
+        Ui.fade = open;
+        scrollbar(ctx, px + pw - 8, gy, gh, contentH, max, scrollY);
 
         String foot = !status.isEmpty() ? status
-                : restartNeeded ? "Restart Minecraft to load your new mods." : "Mods from Modrinth for " + GAME;
-        Ui.text(ctx, Ui.fit(foot, pw - 20), px + 10, py + ph - 15, restartNeeded ? Ui.ACCENT_LIGHT : Ui.DIM);
+                : restartNeeded ? "Restart Minecraft to load your new mods." : results.size() + " mods";
+        Ui.text(ctx, Ui.fit(foot, pw - 20), px + 10, py + ph - 16, restartNeeded ? Ui.ACCENT_LIGHT : Ui.DIM);
+        ctx.getMatrices().popMatrix();
+    }
+
+    private void card(DrawContext ctx, JsonObject m, int x, int y, int w, int h, boolean inArea) {
+        String id = m.get("project_id").getAsString();
+        String title = m.get("title").getAsString();
+        boolean hover = inArea && hov(x, y, w, h);
+        float hot = hover(id, hover);
+        if (hot > 0) Ui.glow(ctx, x, y, w, h, 8, Ui.alpha(Ui.ACCENT, (int) (0x40 * hot)));
+        Ui.rrect(ctx, x, y, w, h, 6, Ui.mix(Ui.CARD, Ui.CARD_HOVER, hot));
+        Ui.rborder(ctx, x, y, w, h, 6, Ui.mix(Ui.BORDER, Ui.alpha(Ui.ACCENT_LIGHT, 0xC0), hot));
+
+        JsonElement url = m.get("icon_url");
+        Identifier icon = url == null || url.isJsonNull() ? null : Icons.get(url.getAsString());
+        if (icon != null) {
+            float shown = hover("icon:" + id, true);
+            ctx.drawTexture(RenderPipelines.GUI_TEXTURED, icon, x + 7, y + 7, 0f, 0f, 30, 30,
+                    Icons.SIZE, Icons.SIZE, Icons.SIZE, Icons.SIZE, Ui.alpha(0xFFFFFFFF, (int) (255 * shown * Ui.fade)));
+        } else {
+            Ui.rrect(ctx, x + 7, y + 7, 30, 30, 6, Ui.ACCENT_DARK);
+            Ui.ctext(ctx, title.isEmpty() ? "?" : title.substring(0, 1).toUpperCase(), x + 22, y + 18, Ui.TEXT);
+        }
+
+        int bx = x + w - 50;
+        int tw = bx - x - 50;
+        Ui.text(ctx, Ui.fit(title, tw), x + 44, y + 7, Ui.TEXT);
+        Ui.text(ctx, Ui.fit(m.get("description").getAsString(), tw), x + 44, y + 19, Ui.DIM);
+        String author = m.has("author") ? "  -  " + m.get("author").getAsString() : "";
+        String line = count(m.get("downloads").getAsLong()) + " downloads";
+        if (Ui.tw(line + author) <= tw) line += author;
+        Ui.text(ctx, Ui.fit(line, tw), x + 44, y + 31, Ui.FAINT);
+        if (installed.contains(id)) {
+            Ui.rrect(ctx, bx, y + 14, 43, 16, 5, Ui.alpha(Ui.ACCENT, 0x30));
+            Ui.ctext(ctx, "Added", bx + 21, y + 18, Ui.ACCENT_LIGHT);
+        } else {
+            boolean click = button(ctx, id.equals(busy) ? "..." : "Add", bx, y + 14, 43, 16, true);
+            if (click && inArea && busy == null) install(id, m.get("slug").getAsString(), title);
+        }
     }
 }

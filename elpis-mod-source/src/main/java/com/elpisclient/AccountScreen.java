@@ -44,14 +44,14 @@ public class AccountScreen extends ElpisScreen {
 
     @Override
     protected void frame(DrawContext ctx) {
-        parent.landscape(ctx);
         int pw = 220, rh = 24;
         int rows = Math.max(1, Math.min(accounts.size(), (height - 90) / rh));
         int ph = rows * rh + 48;
         int px = (width - pw) / 2;
         int py = Math.max(2, (height - ph - 24) / 2);
-        Ui.rrect(ctx, px, py, pw, ph, 8, 0x90180A10);
-        Ui.rborder(ctx, px, py, pw, ph, 8, 0x50FFFFFF);
+        Ui.glow(ctx, px, py, pw, ph, 16, 0x60000000);
+        Ui.rrect(ctx, px, py, pw, ph, 9, Ui.PANEL);
+        Ui.rborder(ctx, px, py, pw, ph, 9, 0x38FFFFFF);
         Ui.ctext(ctx, "Accounts", width / 2, py + 9, Ui.TEXT);
 
         int max = Math.max(0, accounts.size() - rows);

@@ -9,6 +9,8 @@ public class Setting {
         0xFF4DD8E6, 0xFF4D8DFF, 0xFFA66BFF, 0xFFFF6FB5, 0xFFB0B0B8, 0xFF1A1A1A
     };
 
+    public int[] palette = PALETTE;
+
     public final String id;
     public final String label;
     public final Type type;
@@ -43,6 +45,11 @@ public class Setting {
 
     public static Setting color(String id, String label, int def) {
         return new Setting(id, label, Type.COLOR, (double) (def & 0xFFFFFFFFL));
+    }
+
+    public Setting palette(int[] colors) {
+        this.palette = colors;
+        return this;
     }
 
     public static Setting choice(String id, String label, int def, String... choices) {

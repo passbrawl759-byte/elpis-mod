@@ -19,6 +19,7 @@ public class ElpisConfig {
     static class Data {
         int menuKey = 344;
         List<String> enabled = new ArrayList<>();
+        List<String> favorites = new ArrayList<>();
         Map<String, Map<String, Double>> settings = new LinkedHashMap<>();
         Map<String, float[]> hud = new LinkedHashMap<>();
     }
@@ -47,8 +48,13 @@ public class ElpisConfig {
             if (d.enabled != null) {
                 for (ElpisModule m : ModRegistry.ALL) m.enabled = d.enabled.contains(m.id);
             }
+            if (d.favorites != null) {
+                for (ElpisModule m : ModRegistry.ALL) m.favorite = d.favorites.contains(m.id);
+            }
             if (d.settings != null) {
-                for (ElpisModule m : ModRegistry.ALL) {
+                List<ElpisModule> all = new ArrayList<>(ModRegistry.ALL);
+                all.add(Look.MOD);
+                for (ElpisModule m : all) {
                     Map<String, Double> vals = d.settings.get(m.id);
                     if (vals == null) continue;
                     for (Setting s : m.settings) {
@@ -75,8 +81,11 @@ public class ElpisConfig {
         try {
             Data d = new Data();
             d.menuKey = menuKey;
-            for (ElpisModule m : ModRegistry.ALL) {
+            List<ElpisModule> all = new ArrayList<>(ModRegistry.ALL);
+            all.add(Look.MOD);
+            for (ElpisModule m : all) {
                 if (m.enabled) d.enabled.add(m.id);
+                if (m.favorite) d.favorites.add(m.id);
                 if (!m.settings.isEmpty()) {
                     Map<String, Double> vals = new LinkedHashMap<>();
                     for (Setting s : m.settings) vals.put(s.id, s.value);

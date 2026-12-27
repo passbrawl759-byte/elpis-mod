@@ -26,6 +26,7 @@ public class ElpisModule {
 
     public boolean enabled;
     public boolean defaultOn;
+    public boolean favorite;
 
     public Function<MinecraftClient, String> textFn;
     public Consumer<MinecraftClient> tickFn;

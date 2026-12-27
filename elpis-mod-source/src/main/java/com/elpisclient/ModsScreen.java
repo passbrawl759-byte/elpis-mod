@@ -6,14 +6,20 @@ import net.minecraft.client.gui.screen.Screen;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Liste des mods (grille ou liste), filtres par categorie et recherche. */
+/** Liste des mods (grille, compact ou liste), favoris, filtres par categorie et recherche. */
 public class ModsScreen extends FrameScreen {
-    private static ModCategory filter = null;
-    private static boolean grid = true;
+    private static final String[] LAYOUTS = {"Grid", "Compact", "List"};
+    private static final ModCategory[] CATS = {null, ModCategory.HUD, ModCategory.GAMEPLAY, ModCategory.VISUAL};
     private static final TextBox SEARCH = new TextBox("Search...");
+    private static ModCategory filter = null;
+    private static boolean onlyFavorites;
 
     private float scrollY;
     private float scrollTarget;
+    private float pillX = -1f;
+    private float pillW;
+    private float layoutX = -1f;
+    private float shownAt; // les cartes arrivent une par une a partir de ce moment
 
     public ModsScreen(Screen parent) {
         super("Elpis Mods", parent);
@@ -43,155 +49,196 @@ public class ModsScreen extends FrameScreen {
         List<ElpisModule> out = new ArrayList<>();
         String q = SEARCH.text.trim().toLowerCase();
         for (ElpisModule m : ModRegistry.ALL) {
+            if (onlyFavorites && !m.favorite) continue;
             if (filter != null && m.category != filter) continue;
             if (!q.isEmpty() && !m.name.toLowerCase().contains(q) && !m.desc.toLowerCase().contains(q)) continue;
             out.add(m);
         }
+        out.sort((a, b) -> Boolean.compare(b.favorite, a.favorite));
         return out;
+    }
+
+    private void show() {
+        scrollTarget = 0;
+        scrollY = 0;
+        shownAt = age;
     }
 
     @Override
     protected void content(DrawContext ctx) {
-        List<ElpisModule> mods = visible();
-
         // En-tete
-        String title = filter == null ? "All mods" : filter.label + " mods";
-        Ui.textShadow(ctx, title, cx, cy + 1, 0xFFFFFFFF);
-        Ui.text(ctx, mods.size() + " mods", cx, cy + 12, Ui.DIM);
+        String title = onlyFavorites ? "Favorites" : filter == null ? "All mods" : filter.label + " mods";
+        Ui.textShadow(ctx, title, cx, cy + 1, Ui.TEXT);
 
-        int sw = 118;
+        int sw = Math.min(118, cw / 3);
         int sx = cx + cw - sw;
-        boolean searchHover = hov(sx, cy, sw, 16);
-        if (pressed) SEARCH.focused = searchHover;
+        if (pressed) SEARCH.focused = hov(sx, cy, sw, 16);
+        String before = SEARCH.text;
         SEARCH.update();
+        if (!before.equals(SEARCH.text)) show();
         SEARCH.draw(ctx, sx, cy, sw, 16);
 
-        // Grille / Liste
-        int gx = sx - 8 - 62;
-        Ui.rrect(ctx, gx, cy, 62, 16, 4, 0xFF140A0E);
-        Ui.rborder(ctx, gx, cy, 62, 16, 4, Ui.BORDER);
-        if (viewButton(ctx, "Grid", gx + 2, cy + 2, 29, grid)) grid = true;
-        if (viewButton(ctx, "List", gx + 31, cy + 2, 29, !grid)) grid = false;
-
-        // Filtres
-        int fy = cy + 26;
-        int fx = cx;
-        ModCategory[] cats = {null, ModCategory.HUD, ModCategory.GAMEPLAY, ModCategory.VISUAL};
-        for (ModCategory c : cats) {
-            String label = (c == null ? "All" : c.label + " " + ModRegistry.count(c));
-            int w = Ui.tw(label) + 14;
-            boolean active = filter == c;
-            boolean hover = hov(fx, fy, w, 14);
-            if (active) {
-                Ui.rrect(ctx, fx, fy, w, 14, 7, Ui.alpha(Ui.ACCENT, 0x30));
-                Ui.rborder(ctx, fx, fy, w, 14, 7, Ui.ACCENT);
-            }
-            Ui.text(ctx, label, fx + 7, fy + 3, active || hover ? 0xFFFFFFFF : Ui.DIM);
-            if (pressed && hover) {
-                filter = c;
-                scrollTarget = 0;
-                scrollY = 0;
-            }
-            fx += w + 6;
-        }
+        List<ElpisModule> mods = visible();
+        Ui.text(ctx, mods.size() + (mods.size() == 1 ? " mod" : " mods"), cx, cy + 12, Ui.DIM);
+        layouts(ctx, sx - 8);
+        filters(ctx);
 
         // Zone des cartes
+        int layout = Look.MOD.s("layout").intValue();
         int gy = cy + 46;
         int gh = cy + ch - gy;
-        int cols = grid ? (cw >= 340 ? 3 : 2) : 1;
+        int cols = layout == 2 ? 1 : cw >= 340 ? 3 : cw >= 220 ? 2 : 1;
         int gap = 6;
-        int cardH = grid ? 34 : 24;
+        int cardH = new int[] {54, 30, 24}[layout];
         int cardW = (cw - 8 - gap * (cols - 1)) / cols;
         int rows = (mods.size() + cols - 1) / cols;
-        int contentH = rows * (cardH + gap);
+        int contentH = rows * (cardH + gap) - gap;
         int maxScroll = Math.max(0, contentH - gh);
 
-        if (hov(cx, gy, cw, gh) && scroll != 0) scrollTarget -= (float) scroll * 28f;
-        scrollTarget = Math.max(0, Math.min(maxScroll, scrollTarget));
-        scrollY += (scrollTarget - scrollY) * Math.min(1f, dt * 16f);
-        if (Math.abs(scrollTarget - scrollY) < 0.3f) scrollY = scrollTarget;
-
-        ctx.enableScissor(cx, gy, cx + cw, gy + gh);
         boolean inArea = hov(cx, gy, cw, gh);
+        if (inArea && scroll != 0) scrollTarget -= (float) scroll * 32f;
+        scrollTarget = Math.max(0, Math.min(maxScroll, scrollTarget));
+        scrollY = to(scrollY, scrollTarget, 16f);
+
+        ctx.enableScissor(cx - 4, gy - 1, cx + cw + 4, gy + gh);
+        float fade = Ui.fade;
         for (int i = 0; i < mods.size(); i++) {
-            ElpisModule m = mods.get(i);
-            int col = i % cols;
-            int row = i / cols;
-            int x = cx + col * (cardW + gap);
-            int y = gy + row * (cardH + gap) - Math.round(scrollY);
-            if (y + cardH < gy || y > gy + gh) {
-                animate(m, 0f);
-                continue;
-            }
-            card(ctx, m, x, y, cardW, cardH, inArea);
+            int x = cx + i % cols * (cardW + gap);
+            int y = gy + i / cols * (cardH + gap) - Math.round(scrollY);
+            if (y + cardH < gy || y > gy + gh) continue;
+            float in = appear(shownAt + Math.min(i, 14) * 0.018f, 0.22f);
+            Ui.fade = fade * in;
+            ctx.getMatrices().pushMatrix();
+            ctx.getMatrices().translate(0, (1 - in) * 8);
+            card(ctx, mods.get(i), x, y, cardW, cardH, layout, inArea);
+            ctx.getMatrices().popMatrix();
         }
+        Ui.fade = fade;
         ctx.disableScissor();
 
         if (mods.isEmpty()) {
-            Ui.ctext(ctx, "No mod found.", cx + cw / 2, gy + 30, Ui.DIM);
+            boolean none = onlyFavorites && SEARCH.text.isBlank();
+            Ui.ctext(ctx, none ? "No favorite yet." : "No mod found.", cx + cw / 2, gy + 30, Ui.TEXT);
+            Ui.ctext(ctx, none ? "Click the star on a mod to keep it here." : "Try another word or category.", cx + cw / 2, gy + 44, Ui.DIM);
         }
+        scrollbar(ctx, gy, gh, contentH, maxScroll, scrollY);
+    }
 
-        // Barre de defilement
-        if (maxScroll > 0) {
-            int trackH = gh;
-            int barH = Math.max(18, trackH * gh / contentH);
-            int barY = gy + Math.round((trackH - barH) * (scrollY / maxScroll));
-            Ui.rrect(ctx, cx + cw - 3, barY, 3, barH, 1, Ui.alpha(Ui.ACCENT, 0xC0));
+    /** Grille / compact / liste : la pastille glisse vers le choix. */
+    private void layouts(DrawContext ctx, int right) {
+        Setting s = Look.MOD.s("layout");
+        int w = 20;
+        int x = right - w * 3 - 4;
+        Ui.rrect(ctx, x, cy, w * 3 + 4, 16, 5, Ui.BTN);
+        Ui.rborder(ctx, x, cy, w * 3 + 4, 16, 5, Ui.BORDER);
+        float target = 2 + s.intValue() * w;
+        layoutX = layoutX < 0 ? target : to(layoutX, target, 18f);
+        Ui.rrect(ctx, x + Math.round(layoutX), cy + 2, w, 12, 3, Ui.ACCENT);
+        for (int i = 0; i < 3; i++) {
+            int bx = x + 2 + i * w;
+            boolean hover = hov(bx, cy, w, 16);
+            Ui.icon(ctx, LAYOUTS[i], bx + 6, cy + 4, i == s.intValue() || hover ? Ui.TEXT : Ui.DIM);
+            if (hover) tooltip = LAYOUTS[i];
+            if (hover && pressed && i != s.intValue()) {
+                s.set(i);
+                ElpisConfig.save();
+                show();
+            }
         }
     }
 
-    private boolean viewButton(DrawContext ctx, String label, int x, int y, int w, boolean active) {
-        boolean hover = hov(x, y, w, 12);
-        if (active) Ui.rrect(ctx, x, y, w, 12, 3, Ui.ACCENT);
-        Ui.ctext(ctx, label, x + w / 2, y + 2, active || hover ? 0xFFFFFFFF : Ui.DIM);
-        return pressed && hover;
+    private void filters(DrawContext ctx) {
+        int fy = cy + 26;
+        int full = 26;
+        for (ModCategory c : CATS) full += Ui.tw(label(c, true)) + 20;
+        boolean counts = full <= cw;
+        int[] xs = new int[CATS.length + 1];
+        int[] ws = new int[CATS.length + 1];
+        int fx = cx;
+        int active = onlyFavorites ? CATS.length : 0;
+        for (int i = 0; i <= CATS.length; i++) {
+            xs[i] = fx;
+            ws[i] = i == CATS.length ? 22 : Ui.tw(label(CATS[i], counts)) + 14;
+            fx += ws[i] + (counts ? 6 : 2);
+            if (!onlyFavorites && i < CATS.length && CATS[i] == filter) active = i;
+        }
+        pillX = pillX < 0 ? xs[active] : to(pillX, xs[active], 16f);
+        pillW = pillW == 0 ? ws[active] : to(pillW, ws[active], 16f);
+        Ui.rrect(ctx, Math.round(pillX), fy, Math.round(pillW), 14, 7, Ui.alpha(Ui.ACCENT, 0x40));
+        Ui.rborder(ctx, Math.round(pillX), fy, Math.round(pillW), 14, 7, Ui.ACCENT);
+        for (int i = 0; i <= CATS.length; i++) {
+            boolean hover = hov(xs[i], fy, ws[i], 14);
+            int col = i == active || hover ? Ui.TEXT : Ui.DIM;
+            if (i == CATS.length) {
+                Ui.icon(ctx, "star", xs[i] + 7, fy + 3, col);
+                if (hover) tooltip = "Favorites";
+            } else {
+                Ui.text(ctx, label(CATS[i], counts), xs[i] + 7, fy + 3, col);
+            }
+            if (pressed && hover && i != active) {
+                onlyFavorites = i == CATS.length;
+                filter = onlyFavorites ? null : CATS[i];
+                show();
+            }
+        }
     }
 
-    private void animate(ElpisModule m, float target) {
-        if (m.anim < 0) m.anim = m.enabled ? 1f : 0f;
+    private static String label(ModCategory c, boolean count) {
+        return c == null ? "All" : count ? c.label + " " + ModRegistry.count(c) : c.label;
     }
 
-    private void card(DrawContext ctx, ElpisModule m, int x, int y, int w, int h, boolean inArea) {
-        float target = m.enabled ? 1f : 0f;
-        if (m.anim < 0) m.anim = target;
-        m.anim += (target - m.anim) * Math.min(1f, dt * 16f);
+    private void card(DrawContext ctx, ElpisModule m, int x, int y, int w, int h, int layout, boolean inArea) {
+        float on = m.enabled ? 1f : 0f;
+        m.anim = m.anim < 0 ? on : to(m.anim, on, 14f);
 
         boolean hover = inArea && hov(x, y, w, h);
+        float hot = hover("mod:" + m.id, hover);
+        int head = layout == 0 ? 32 : h;
         int tx = x + w - 28;
-        int ty = y + (h - 11) / 2;
-        boolean overToggle = inArea && hov(tx - 3, y, w - (tx - 3 - x), h);
+        boolean overToggle = hover && hov(tx - 4, y, x + w - tx + 4, head);
+        // L'etoile : en bas a droite de la grille, a gauche de l'interrupteur sinon
+        int starX = layout == 0 ? x + w - 16 : tx - 15;
+        int starY = layout == 0 ? y + h - 15 : y + (h - 9) / 2;
+        boolean overStar = hover && !overToggle && hov(starX - 3, starY - 3, 15, 15);
 
-        Ui.rrect(ctx, x, y, w, h, 5, hover ? Ui.CARD_HOVER : Ui.CARD);
-        int border = m.enabled ? Ui.alpha(Ui.ACCENT, hover ? 0xFF : 0xB0) : (hover ? Ui.BORDER_HOVER : Ui.BORDER);
-        Ui.rborder(ctx, x, y, w, h, 5, border);
+        if (hot > 0) Ui.glow(ctx, x, y, w, h, 8, Ui.alpha(Ui.ACCENT, (int) (0x48 * hot)));
+        Ui.rrect(ctx, x, y, w, h, 6, Ui.mix(Ui.mix(Ui.CARD, Ui.CARD_HOVER, hot), Ui.alpha(Ui.ACCENT, 0xD0), m.anim * 0.16f));
+        Ui.rborder(ctx, x, y, w, h, 6, Ui.mix(Ui.mix(Ui.BORDER, Ui.BORDER_HOVER, hot), Ui.alpha(Ui.ACCENT_LIGHT, 0xD0), m.anim * (0.65f + 0.35f * hot)));
 
-        int iconBox = h - 10;
-        Ui.rrect(ctx, x + 5, y + 5, iconBox, iconBox, 4, 0xFF150A0F);
-        ctx.drawItem(m.stack(), x + 5 + (iconBox - 16) / 2, y + 5 + (iconBox - 16) / 2);
+        int box = layout == 2 ? 16 : 20;
+        int by = layout == 0 ? y + 7 : y + (h - box) / 2;
+        Ui.rrect(ctx, x + 6, by, box, box, 5, Ui.ICON_BOX);
+        Ui.item(ctx, m.stack(), x + 6 + (box - 16) / 2, by + (box - 16) / 2);
 
-        int textX = x + 5 + iconBox + 6;
-        int maxW = tx - textX - 4;
-        if (grid) {
-            Ui.text(ctx, Ui.fit(m.name, maxW), textX, y + 8, 0xFFFFFFFF);
-            String d = (m.working() ? "" : "[soon] ") + m.desc;
-            Ui.text(ctx, Ui.fit(d, maxW), textX, y + 19, Ui.DIM);
+        int textX = x + 6 + box + 6;
+        int textY = by + (box - 8) / 2;
+        String desc = (m.working() ? "" : "[soon] ") + m.desc;
+        if (layout == 0) {
+            Ui.text(ctx, Ui.fit(m.name, tx - textX - 5), textX, textY, Ui.TEXT);
+            List<String> lines = Ui.wrap(desc, w - 26);
+            Ui.text(ctx, lines.get(0), x + 7, y + 31, Ui.DIM);
+            if (lines.size() > 1) Ui.text(ctx, Ui.fit(String.join(" ", lines.subList(1, lines.size())), w - 26), x + 7, y + 41, Ui.DIM);
         } else {
-            Ui.text(ctx, Ui.fit(m.name, maxW / 2), textX, y + 8, 0xFFFFFFFF);
-            String d = (m.working() ? "" : "[soon] ") + m.desc;
-            int dx = textX + Math.min(Ui.tw(m.name), maxW / 2) + 8;
-            Ui.text(ctx, Ui.fit(d, tx - dx - 6), dx, y + 8, Ui.DIM);
+            int end = starX - 5;
+            Ui.text(ctx, Ui.fit(m.name, end - textX), textX, textY, Ui.TEXT);
+            int dx = textX + Ui.tw(m.name) + 10;
+            if (layout == 2 && end - dx > 40) Ui.text(ctx, Ui.fit(desc, end - dx), dx, textY, Ui.DIM);
+            if (layout == 1 && hover && !overToggle && !overStar) tooltip = desc;
         }
-        Ui.toggle(ctx, tx, ty, m.anim);
+        if (m.favorite || hot > 0.05f) {
+            Ui.icon(ctx, "star", starX, starY, m.favorite ? 0xFFFFC94D : Ui.alpha(overStar ? Ui.TEXT : Ui.DIM, (int) (255 * hot)));
+        }
+        Ui.toggle(ctx, tx, layout == 0 ? by + 5 : y + (h - 11) / 2, m.anim);
 
-        if (hover) {
-            tooltip = overToggle ? (m.enabled ? "Click to disable" : "Click to enable") : m.name + " - " + m.desc + "  (click for settings)";
-            if (pressed) {
-                if (overToggle) {
-                    ModRegistry.toggle(m);
-                } else {
-                    pending = () -> mc.setScreen(new ModSettingsScreen(parent, m));
-                }
-            }
+        if (overStar) tooltip = m.favorite ? "Remove from favorites" : "Add to favorites";
+        if (!hover || !pressed) return;
+        if (overToggle) {
+            ModRegistry.toggle(m);
+        } else if (overStar) {
+            m.favorite = !m.favorite;
+            ElpisConfig.save();
+        } else {
+            pending = () -> mc.setScreen(new ModSettingsScreen(parent, m));
         }
     }
 }

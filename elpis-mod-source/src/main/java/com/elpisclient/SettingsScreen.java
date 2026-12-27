@@ -57,12 +57,12 @@ public class SettingsScreen extends FrameScreen {
         int bw = 96;
         int bx = cx + rw - 8 - bw;
         boolean hover = hov(bx, y + 3, bw, rowH - 6);
-        Ui.rrect(ctx, bx, y + 3, bw, rowH - 6, 4, listening ? Ui.alpha(Ui.ACCENT, 0x55) : (hover ? Ui.CARD_HOVER : 0xFF140A0E));
+        Ui.rrect(ctx, bx, y + 3, bw, rowH - 6, 4, listening ? Ui.alpha(Ui.ACCENT, 0x55) : (hover ? Ui.CARD_HOVER : Ui.BTN));
         Ui.rborder(ctx, bx, y + 3, bw, rowH - 6, 4, listening ? Ui.ACCENT : Ui.BORDER);
         Ui.ctext(ctx, listening ? "> Press a key <" : Ui.keyName(ElpisConfig.menuKey), bx + bw / 2, y + 8, 0xFFFFFFFF);
         if (pressed && hover && !listening) listening = true;
         y += rowH + gap;
-        Ui.text(ctx, "Click the key button, then press the key you want. Esc cancels.", cx + 2, y, 0xFF6F6168);
+        Ui.text(ctx, "Click the key button, then press the key you want. Esc cancels.", cx + 2, y, Ui.FAINT);
         y += 16;
 
         // Actions

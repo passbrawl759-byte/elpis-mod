@@ -49,11 +49,7 @@ public class HudEditorScreen extends ElpisScreen {
 
     @Override
     protected void frame(DrawContext ctx) {
-        if (mc.world != null) {
-            ctx.fill(0, 0, width, height, 0x66000000);
-        } else {
-            ctx.fillGradient(0, 0, width, height, 0xFF1B0A10, 0xFF330A1C);
-        }
+        ctx.fill(0, 0, width, height, 0x66000000);
 
         if (Keys.pressed(ElpisConfig.menuKey)) {
             pending = this::close;
@@ -90,7 +86,7 @@ public class HudEditorScreen extends ElpisScreen {
         // Aide
         String hint = "Drag to move  -  corner handle or scroll to resize  -  right-click for settings";
         int hw = Ui.tw(hint) + 12;
-        Ui.rrect(ctx, cxm - hw / 2, height - 18, hw, 14, 4, 0xB0100A0D);
+        Ui.rrect(ctx, cxm - hw / 2, height - 18, hw, 14, 4, Ui.alpha(Ui.BTN, 0xB0));
         Ui.ctext(ctx, hint, cxm, height - 15, 0xFFC9BCC2);
         if (list.isEmpty()) {
             Ui.ctext(ctx, "No HUD mod is enabled. Turn some on in the Mods menu.", cxm, by + 66, Ui.DIM);
@@ -123,7 +119,7 @@ public class HudEditorScreen extends ElpisScreen {
                 int lw = Ui.tw(label) + 8;
                 int lx = Math.max(2, Math.min(x, width - lw - 2));
                 int ly = y - 15 < 2 ? y + h + 5 : y - 15;
-                Ui.rrect(ctx, lx, ly, lw, 12, 3, 0xE0140C10);
+                Ui.rrect(ctx, lx, ly, lw, 12, 3, Ui.alpha(Ui.BTN, 0xE0));
                 Ui.text(ctx, label, lx + 4, ly + 2, 0xFFFFFFFF);
             }
         }

@@ -23,7 +23,6 @@ public class CapeScreen extends ElpisScreen {
 
     @Override
     protected void frame(DrawContext ctx) {
-        parent.landscape(ctx);
         List<CapeManager.Entry> capes = CapeManager.entries();
         int cols = 5, cw = 56, ch = 54, gap = 4;
         int all = (capes.size() + 1 + cols - 1) / cols;
@@ -33,13 +32,14 @@ public class CapeScreen extends ElpisScreen {
         int ph = rows * (ch + gap) + 28;
         int px = (width - pw) / 2;
         int py = Math.max(2, (height - ph - 24) / 2);
-        Ui.rrect(ctx, px, py, pw, ph, 8, 0x90180A10);
-        Ui.rborder(ctx, px, py, pw, ph, 8, 0x50FFFFFF);
+        Ui.glow(ctx, px, py, pw, ph, 16, 0x60000000);
+        Ui.rrect(ctx, px, py, pw, ph, 9, Ui.PANEL);
+        Ui.rborder(ctx, px, py, pw, ph, 9, 0x38FFFFFF);
         Ui.ctext(ctx, "Capes", width / 2, py + 9, Ui.TEXT);
 
         if (all > rows) { // barre de defilement
             int track = ph - 34, bar = Math.max(10, track * rows / all);
-            Ui.rrect(ctx, px + pw - 5, py + 26 + (track - bar) * first / (all - rows), 3, bar, 1, 0xA0FF8A9C);
+            Ui.rrect(ctx, px + pw - 5, py + 26 + (track - bar) * first / (all - rows), 3, bar, 1, Ui.alpha(Ui.ACCENT_LIGHT, 0xA0));
         }
         for (int k = first * cols; k <= capes.size() && k < (first + rows) * cols; k++) {
             int i = k - first * cols;
@@ -48,8 +48,8 @@ public class CapeScreen extends ElpisScreen {
             int y = py + 24 + (i / cols) * (ch + gap);
             boolean selected = n.equals(CapeManager.mine());
             boolean hover = hov(x, y, cw, ch);
-            Ui.rrect(ctx, x, y, cw, ch, 5, selected ? 0xC0E4163A : hover ? 0x80501020 : 0x50000000);
-            Ui.rborder(ctx, x, y, cw, ch, 5, hover || selected ? 0xC0FF8A9C : 0x30FFFFFF);
+            Ui.rrect(ctx, x, y, cw, ch, 5, selected ? Ui.alpha(Ui.ACCENT, 0xC0) : hover ? Ui.CARD_HOVER : 0x50000000);
+            Ui.rborder(ctx, x, y, cw, ch, 5, hover || selected ? Ui.alpha(Ui.ACCENT_LIGHT, 0xC0) : 0x30FFFFFF);
             Identifier texture = k == 0 ? null : CapeManager.texture(n);
             if (texture != null) {
                 ctx.drawTexture(RenderPipelines.GUI_TEXTURED, texture,

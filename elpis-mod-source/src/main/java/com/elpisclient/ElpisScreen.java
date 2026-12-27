@@ -6,6 +6,9 @@ import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.text.Text;
 import org.lwjgl.glfw.GLFW;
 
+import java.util.HashMap;
+import java.util.Map;
+
 /**
  * Base de tous les ecrans Elpis. Tout est dessine a la main et la souris / le clavier
  * sont lus image par image : pas de widgets Minecraft, donc un rendu identique partout.
@@ -21,6 +24,7 @@ public abstract class ElpisScreen extends Screen {
     protected boolean rpressed;
     protected double scroll;
     protected float dt = 0.016f;
+    protected float age; // secondes depuis l'ouverture
     protected String tooltip;
     protected Runnable pending;
 
@@ -52,6 +56,7 @@ public abstract class ElpisScreen extends Screen {
         }
         dt = Math.min(0.1f, (now - lastNano) / 1_000_000_000f);
         lastNano = now;
+        age += dt;
         pressed = d && !prevDown;
         released = !d && prevDown;
         rpressed = r && !prevR;
@@ -61,9 +66,13 @@ public abstract class ElpisScreen extends Screen {
         tooltip = null;
         pending = null;
 
+        Look.apply();
+        Ui.fade = 1f;
         frame(ctx);
+        Ui.fade = 1f;
 
         if (tooltip != null) Ui.tooltip(ctx, tooltip, mx, my, width, height);
+        Ui.round = 1f; // le HUD garde ses propres coins
         scroll = 0;
         if (pending != null) pending.run();
     }
@@ -77,14 +86,56 @@ public abstract class ElpisScreen extends Screen {
         return true;
     }
 
-    /** Fond flou du jeu (en partie) ou degrade (depuis le menu principal). */
-        protected void background(DrawContext ctx, float delta) {
-        if (mc.world == null) {
-            landscape(ctx);
+    /** Depuis le menu principal : le paysage, floute derriere les fenetres. En partie : le jeu floute. */
+    @Override
+    public void renderBackground(DrawContext ctx, int mouseX, int mouseY, float delta) {
+        if (mc.world != null) {
+            super.renderBackground(ctx, mouseX, mouseY, delta);
+            return;
+        }
+        Look.apply();
+        landscape(ctx);
+        if (frosted()) {
+            ctx.createNewRootLayer(); // le flou ne touche que les couches precedentes
+            applyBlur(ctx);
         }
     }
-    
-    protected boolean hov(int x, int y, int w, int h) {
+
+    protected boolean frosted() {
+        return true;
+    }
+
+    /** Rapproche une valeur de sa cible, plus ou moins vite. */
+    protected float to(float value, float target, float speed) {
+        if (!Look.anim()) return target;
+        value += (target - value) * Math.min(1f, dt * speed);
+        return Math.abs(target - value) < 0.004f ? target : value;
+    }
+
+    private final Map<String, Float> hovers = new HashMap<>();
+
+    /** Survol progressif, de 0 a 1, memorise par nom. */
+    protected float hover(String key, boolean on) {
+        float v = to(hovers.getOrDefault(key, 0f), on ? 1f : 0f, 14f);
+        hovers.put(key, v);
+        return v;
+    }
+
+    /** Apparition de 0 a 1, qui demarre a la seconde "from" de cet ecran. */
+    protected float appear(float from, float seconds) {
+        if (!Look.anim()) return 1f;
+        float t = 1f - Math.max(0f, Math.min(1f, (age - from) / seconds));
+        return 1f - t * t * t;
+    }
+
+    protected void scrollbar(DrawContext ctx, int x, int gy, int gh, int contentH, int maxScroll, float scrollY) {
+        if (maxScroll <= 0) return;
+        int barH = Math.max(18, gh * gh / contentH);
+        Ui.rrect(ctx, x, gy, 3, gh, 99, 0x14FFFFFF);
+        Ui.rrect(ctx, x, gy + Math.round((gh - barH) * (scrollY / maxScroll)), 3, barH, 99, Ui.alpha(Ui.ACCENT, 0xD0));
+    }
+
+        protected boolean hov(int x, int y, int w, int h) {
         return mx >= x && mx < x + w && my >= y && my < y + h;
     }
 
@@ -105,40 +156,58 @@ public abstract class ElpisScreen extends Screen {
     /** Bouton rectangulaire arrondi. Renvoie vrai si on clique dessus. */
     protected boolean button(DrawContext ctx, String label, int x, int y, int w, int h, boolean accent) {
         boolean hover = hov(x, y, w, h);
-        int bg = accent ? (hover ? Ui.ACCENT_LIGHT : Ui.ACCENT) : (hover ? Ui.CARD_HOVER : 0xFF140A0E);
-        Ui.rrect(ctx, x, y, w, h, 4, bg);
-        if (!accent) Ui.rborder(ctx, x, y, w, h, 4, hover ? Ui.BORDER_HOVER : Ui.BORDER);
+        float hot = hover(label + x, hover);
+        if (accent && hot > 0) Ui.glow(ctx, x, y, w, h, 7, Ui.alpha(Ui.ACCENT, (int) (0x70 * hot)));
+        Ui.glass(ctx, x, y, w, h, 5,
+                accent ? Ui.mix(Ui.ACCENT, Ui.mix(Ui.ACCENT, Ui.ACCENT_DARK, 0.45f), hot) : Ui.mix(Ui.BTN, Ui.CARD_HOVER, hot),
+                accent ? Ui.alpha(Ui.ACCENT_LIGHT, 0x90) : Ui.mix(Ui.BORDER, Ui.BORDER_HOVER, hot));
         Ui.ctext(ctx, label, x + w / 2, y + (h - 8) / 2, 0xFFFFFFFF);
         return pressed && hover;
     }
 
-    private static final net.minecraft.util.Identifier BG =
-            net.minecraft.util.Identifier.of("elpis", "textures/gui/title_bg.png");
-
-    /** Paysage avec zoom lent, voile sombre et petales. */
+    /** Image de fond avec zoom lent, voile sombre et effet qui tombe. */
     void landscape(DrawContext ctx) {
         double t = (System.currentTimeMillis() % 3_600_000L) / 1000.0;
-        float zoom = 1.08f + 0.06f * (float) Math.sin(t * 0.12);
-        float scale = Math.max(width / 1308f, height / 736f) * zoom;
-        float slide = (float) Math.sin(t * 0.07) * width * 0.015f;
+        boolean move = Look.MOD.s("move").bool();
+        float zoom = move ? 1.10f + 0.06f * (float) Math.sin(t * 0.12) : 1f;
+        int iw = Look.sceneW;
+        int ih = Look.sceneH;
+        float scale = Math.max(width / (float) iw, height / (float) ih) * zoom;
+        float slide = move ? (float) Math.sin(t * 0.07) * width * 0.015f : 0f;
 
         ctx.getMatrices().pushMatrix();
-        ctx.getMatrices().translate((width - 1308 * scale) / 2f + slide, (height - 736 * scale) / 2f);
+        ctx.getMatrices().translate((width - iw * scale) / 2f + slide, (height - ih * scale) / 2f);
         ctx.getMatrices().scale(scale, scale);
-        ctx.drawTexture(net.minecraft.client.gl.RenderPipelines.GUI_TEXTURED, BG,
-                0, 0, 0f, 0f, 1308, 736, 1308, 736);
+        ctx.drawTexture(net.minecraft.client.gl.RenderPipelines.GUI_TEXTURED, Look.scene, 0, 0, 0f, 0f, iw, ih, iw, ih);
         ctx.getMatrices().popMatrix();
 
-        ctx.fillGradient(0, 0, width, height, 0x35000000, 0x90100508);
-
-        int[] colors = {0xD0F4B6E8, 0xD0C79BF2, 0xD0FFFFFF};
-        for (int i = 0; i < 36; i++) {
-            double speed = 9 + (i * 7) % 13;
-            int y = (int) ((i * 53 + t * speed) % (height + 10)) - 5;
-            int x = (int) ((i * 97 + t * speed * 0.6 + Math.sin(t + i) * 8) % (width + 10)) - 5;
-            int size = 1 + i % 2;
-            ctx.fill(x, y, x + size + 1, y + size, colors[i % 3]);
-        }
+        int dark = (int) (2.55 * Look.MOD.s("dark").value);
+        int tint = Ui.mix(0xFF000000, Ui.ACCENT, 0.07f);
+        ctx.fillGradient(0, 0, width, height, Ui.alpha(tint, dark / 2), Ui.alpha(tint, Math.min(245, dark * 5 / 4)));
+        if (Look.anim()) falling(ctx, t, Look.MOD.s("fx").intValue());
     }
 
+    private void falling(DrawContext ctx, double t, int fx) {
+        if (fx == 3) return;
+        int[] pink = {0xE0F7BFDD, 0xD0E9A6F0, 0xE0FFE3EE};
+        for (int i = 0; i < 34; i++) {
+            double speed = 9 + (i * 7) % 13;
+            double fall = (i * 53 + t * speed) % (height + 20) - 10;
+            double x = (i * 97 + t * speed * 0.6 + Math.sin(t + i) * 8) % (width + 20) - 10;
+            ctx.getMatrices().pushMatrix();
+            if (fx == 0) {
+                ctx.getMatrices().translate((float) x, (float) fall);
+                ctx.getMatrices().rotate((float) (t * (0.4 + i % 5 * 0.15) + i));
+                Ui.petal(ctx, 5 + i % 4, pink[i % 3]);
+            } else {
+                boolean ember = fx == 2;
+                ctx.getMatrices().translate((float) x, (float) (ember ? height - fall : fall));
+                float s = (ember ? 1.2f : 1.4f) + i % 3 * 0.6f;
+                ctx.getMatrices().scale(s, s);
+                int a = ember ? (int) (120 + 100 * Math.sin(t * 3 + i)) : 150 + i % 4 * 25;
+                Ui.rrect(ctx, 0, 0, 1, 1, 99, Ui.alpha(ember ? Ui.ACCENT_LIGHT : 0xFFFFFFFF, a));
+            }
+            ctx.getMatrices().popMatrix();
+        }
+    }
 }
