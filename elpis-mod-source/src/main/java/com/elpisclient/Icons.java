@@ -16,6 +16,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -36,12 +37,17 @@ final class Icons {
 
     /** L'icone si elle est prete, sinon null (et le telechargement demarre). Fil du jeu seulement. */
     static Identifier get(String url) {
+        return url.startsWith("https://cdn.modrinth.com/") ? local(url, () -> AddModsScreen.fetch(url, null)) : null;
+    }
+
+    /** Meme chose pour une image lue ailleurs, par exemple dans un pack installe. */
+    static Identifier local(String url, Callable<byte[]> source) {
         Identifier id = READY.get(url);
-        if (id != null || !url.startsWith("https://cdn.modrinth.com/") || !ASKED.add(url)) return id;
+        if (id != null || !ASKED.add(url)) return id;
         int mine = session;
         POOL.execute(() -> {
             try {
-                int[] argb = decode(AddModsScreen.fetch(url, null));
+                int[] argb = decode(source.call());
                 MinecraftClient mc = MinecraftClient.getInstance();
                 mc.execute(() -> {
                     if (mine != session) return;

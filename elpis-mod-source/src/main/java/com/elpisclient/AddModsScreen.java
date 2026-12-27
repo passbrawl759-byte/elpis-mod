@@ -2,10 +2,8 @@ package com.elpisclient;
 
 import com.google.gson.*;
 import net.fabricmc.loader.api.FabricLoader;
-import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.util.Identifier;
 
 import java.net.URI;
 import java.net.URLEncoder;
@@ -19,9 +17,9 @@ import java.util.concurrent.CompletableFuture;
 
 /** Recherche et installation de mods Modrinth, sans quitter le jeu. */
 public class AddModsScreen extends ElpisScreen {
-    private static final String API = "https://api.modrinth.com/v2/";
-    private static final String GAME = "1.21.11";
-    private static final HttpClient HTTP = HttpClient.newBuilder()
+    static final String API = "https://api.modrinth.com/v2/";
+    static final String GAME = "1.21.11";
+    static final HttpClient HTTP = HttpClient.newBuilder()
             .followRedirects(HttpClient.Redirect.NORMAL).connectTimeout(Duration.ofSeconds(8)).build();
     private static boolean restartNeeded;
 
@@ -58,20 +56,24 @@ public class AddModsScreen extends ElpisScreen {
         mc.setScreen(parent);
     }
 
-    static byte[] fetch(String url, String body) throws Exception {
-        HttpRequest.Builder b = HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(60))
+    static HttpRequest.Builder request(String url) {
+        return HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(60))
                 .header("User-Agent", "ElpisClient (discord.gg/64TJqes42s)");
+    }
+
+    static byte[] fetch(String url, String body) throws Exception {
+        HttpRequest.Builder b = request(url);
         if (body != null) b.header("Content-Type", "application/json").POST(HttpRequest.BodyPublishers.ofString(body));
         HttpResponse<byte[]> r = HTTP.send(b.build(), HttpResponse.BodyHandlers.ofByteArray());
         if (r.statusCode() != 200) throw new IllegalStateException("Modrinth error " + r.statusCode());
         return r.body();
     }
 
-    private static JsonElement json(String url, String body) throws Exception {
+    static JsonElement json(String url, String body) throws Exception {
         return JsonParser.parseString(new String(fetch(url, body), StandardCharsets.UTF_8));
     }
 
-    private static String enc(String s) {
+    static String enc(String s) {
         return URLEncoder.encode(s, StandardCharsets.UTF_8);
     }
 
@@ -131,24 +133,30 @@ public class AddModsScreen extends ElpisScreen {
         });
     }
 
+    /** La derniere version stable pour ce Minecraft, ou la plus recente s'il n'y a pas de stable. */
+    static JsonObject version(String project, String loader) throws Exception {
+        JsonArray versions = json(API + "project/" + project + "/version?loaders=" + enc("[\"" + loader + "\"]")
+                + "&game_versions=" + enc("[\"" + GAME + "\"]"), null).getAsJsonArray();
+        if (versions.isEmpty()) throw new IllegalStateException("A required file has no " + GAME + " version");
+        for (JsonElement v : versions) {
+            if (v.getAsJsonObject().get("version_type").getAsString().equals("release")) return v.getAsJsonObject();
+        }
+        return versions.get(0).getAsJsonObject();
+    }
+
+    static JsonObject primary(JsonObject version) {
+        JsonArray files = version.getAsJsonArray("files");
+        for (JsonElement f : files) {
+            if (f.getAsJsonObject().get("primary").getAsBoolean()) return f.getAsJsonObject();
+        }
+        return files.get(0).getAsJsonObject();
+    }
+
     /** Liste le mod et ses dependances obligatoires avant de telecharger quoi que ce soit. */
     private void plan(String project, Set<String> have, Map<String, JsonObject> files) throws Exception {
         if (have.contains(project) || files.containsKey(project)) return;
-        JsonArray versions = json(API + "project/" + project + "/version?loaders=" + enc("[\"fabric\"]")
-                + "&game_versions=" + enc("[\"" + GAME + "\"]"), null).getAsJsonArray();
-        if (versions.isEmpty()) throw new IllegalStateException("A required mod has no " + GAME + " version");
-        JsonObject best = versions.get(0).getAsJsonObject();
-        for (JsonElement v : versions) {
-            if (v.getAsJsonObject().get("version_type").getAsString().equals("release")) {
-                best = v.getAsJsonObject();
-                break;
-            }
-        }
-        JsonObject file = best.getAsJsonArray("files").get(0).getAsJsonObject();
-        for (JsonElement f : best.getAsJsonArray("files")) {
-            if (f.getAsJsonObject().get("primary").getAsBoolean()) file = f.getAsJsonObject();
-        }
-        files.put(project, file);
+        JsonObject best = version(project, "fabric");
+        files.put(project, primary(best));
         for (JsonElement d : best.getAsJsonArray("dependencies")) {
             JsonObject dep = d.getAsJsonObject();
             if (dep.get("project_id").isJsonNull()) continue;
@@ -207,7 +215,7 @@ public class AddModsScreen extends ElpisScreen {
         });
     }
 
-    private static String count(long n) {
+    static String count(long n) {
         if (n >= 1_000_000) return String.format(Locale.ROOT, "%.1fM", n / 1e6);
         if (n >= 1_000) return n / 1_000 + "K";
         return String.valueOf(n);
@@ -248,16 +256,7 @@ public class AddModsScreen extends ElpisScreen {
         boolean inArea = hov(px, gy, pw, gh);
         ctx.enableScissor(px + 4, gy - 1, px + pw - 4, gy + gh);
         if (loading && results.isEmpty()) {
-            // Cartes vides qui respirent pendant la recherche
-            float pulse = 0.55f + 0.25f * (float) Math.sin(age * 4);
-            for (int i = 0; i < cols * (gh / (cardH + gap) + 1); i++) {
-                int x = px + 10 + i % cols * (cardW + gap), y = gy + i / cols * (cardH + gap);
-                Ui.fade = open * pulse;
-                Ui.rrect(ctx, x, y, cardW, cardH, 6, Ui.CARD);
-                Ui.rrect(ctx, x + 7, y + 7, 30, 30, 6, 0x18FFFFFF);
-                Ui.rrect(ctx, x + 44, y + 11, cardW / 3, 7, 3, 0x18FFFFFF);
-                Ui.rrect(ctx, x + 44, y + 25, cardW / 2, 6, 3, 0x10FFFFFF);
-            }
+            skeleton(ctx, px + 10, gy, cardW, cardH, gap, cols, gh, open);
         }
         for (int i = 0; i < results.size(); i++) {
             int y = gy + i / cols * (cardH + gap) - Math.round(scrollY);
@@ -289,15 +288,7 @@ public class AddModsScreen extends ElpisScreen {
         Ui.rborder(ctx, x, y, w, h, 6, Ui.mix(Ui.BORDER, Ui.alpha(Ui.ACCENT_LIGHT, 0xC0), hot));
 
         JsonElement url = m.get("icon_url");
-        Identifier icon = url == null || url.isJsonNull() ? null : Icons.get(url.getAsString());
-        if (icon != null) {
-            float shown = hover("icon:" + id, true);
-            ctx.drawTexture(RenderPipelines.GUI_TEXTURED, icon, x + 7, y + 7, 0f, 0f, 30, 30,
-                    Icons.SIZE, Icons.SIZE, Icons.SIZE, Icons.SIZE, Ui.alpha(0xFFFFFFFF, (int) (255 * shown * Ui.fade)));
-        } else {
-            Ui.rrect(ctx, x + 7, y + 7, 30, 30, 6, Ui.ACCENT_DARK);
-            Ui.ctext(ctx, title.isEmpty() ? "?" : title.substring(0, 1).toUpperCase(), x + 22, y + 18, Ui.TEXT);
-        }
+        icon(ctx, id, url == null || url.isJsonNull() ? null : Icons.get(url.getAsString()), title, x + 7, y + 7, 30);
 
         int bx = x + w - 50;
         int tw = bx - x - 50;

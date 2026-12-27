@@ -23,6 +23,7 @@ public class AppearanceScreen extends ModSettingsScreen {
     protected void header(DrawContext ctx) {
         Ui.textShadow(ctx, "Appearance", cx, cy + 1, Ui.TEXT);
         Ui.text(ctx, "Make the menus yours", cx, cy + 12, Ui.DIM);
+        if (button(ctx, "Resource packs", cx + cw - 96, cy + 1, 88, 18, false)) pending = () -> mc.setScreen(new PacksScreen(this));
     }
 
     @Override

@@ -46,7 +46,7 @@ public class ElpisTitleScreen extends ElpisScreen {
         if (glass(ctx, 3, "+ Add Mods", x + half + gap, y, half, bh)) pending = () -> mc.setScreen(new AddModsScreen(this));
         if (hov(x + half + gap, y, half, bh)) tooltip = "Search and install mods from Modrinth";
         y += bh + gap;
-        if (glass(ctx, 4, "Resource Packs", x, y, bw, bh)) pending = this::openPacks;
+        if (glass(ctx, 4, "Resource Packs", x, y, bw, bh)) pending = () -> mc.setScreen(new PacksScreen(this));
         y += bh + gap;
         if (glass(ctx, 5, "Options", x, y, bw, bh)) pending = () -> mc.setScreen(new OptionsScreen(this, mc.options));
         y += bh + gap;
@@ -66,16 +66,6 @@ public class ElpisTitleScreen extends ElpisScreen {
         Ui.text(ctx, "Not affiliated with Mojang or Microsoft.", 5, height - 10, Ui.DIM);
     }
 
-    private void openPacks() {
-        mc.setScreen(new net.minecraft.client.gui.screen.pack.PackScreen(
-                mc.getResourcePackManager(),
-                manager -> {
-                    mc.options.refreshResourcePacks(manager);
-                    mc.setScreen(this);
-                },
-                mc.getResourcePackDir(),
-                net.minecraft.text.Text.translatable("resourcePack.title")));
-    }
 
     /** Bouton en verre : translucide, reflet en haut, fondu cerise au survol. */
     boolean glass(DrawContext ctx, int id, String label, int x, int y, int w, int h) {

@@ -135,7 +135,32 @@ public abstract class ElpisScreen extends Screen {
         Ui.rrect(ctx, x, gy + Math.round((gh - barH) * (scrollY / maxScroll)), 3, barH, 99, Ui.alpha(Ui.ACCENT, 0xD0));
     }
 
-        protected boolean hov(int x, int y, int w, int h) {
+    /** Icone d'un projet, ou sa premiere lettre tant qu'elle n'est pas chargee. */
+    protected void icon(DrawContext ctx, String key, net.minecraft.util.Identifier icon, String title, int x, int y, int size) {
+        if (icon != null) {
+            float shown = hover("icon:" + key, true);
+            ctx.drawTexture(net.minecraft.client.gl.RenderPipelines.GUI_TEXTURED, icon, x, y, 0f, 0f, size, size,
+                    Icons.SIZE, Icons.SIZE, Icons.SIZE, Icons.SIZE, Ui.alpha(0xFFFFFFFF, (int) (255 * shown * Ui.fade)));
+        } else {
+            Ui.rrect(ctx, x, y, size, size, 6, Ui.ACCENT_DARK);
+            Ui.ctext(ctx, title.isEmpty() ? "?" : title.substring(0, 1).toUpperCase(), x + size / 2, y + size / 2 - 4, Ui.TEXT);
+        }
+    }
+
+    /** Cartes vides qui respirent pendant une recherche. */
+    protected void skeleton(DrawContext ctx, int x0, int y0, int w, int h, int gap, int cols, int areaH, float open) {
+        float pulse = 0.55f + 0.25f * (float) Math.sin(age * 4);
+        for (int i = 0; i < cols * (areaH / (h + gap) + 1); i++) {
+            int x = x0 + i % cols * (w + gap), y = y0 + i / cols * (h + gap);
+            Ui.fade = open * pulse;
+            Ui.rrect(ctx, x, y, w, h, 6, Ui.CARD);
+            Ui.rrect(ctx, x + 7, y + 7, 30, 30, 6, 0x18FFFFFF);
+            Ui.rrect(ctx, x + 44, y + 11, w / 3, 7, 3, 0x18FFFFFF);
+            Ui.rrect(ctx, x + 44, y + 25, w / 2, 6, 3, 0x10FFFFFF);
+        }
+    }
+
+    protected boolean hov(int x, int y, int w, int h) {
         return mx >= x && mx < x + w && my >= y && my < y + h;
     }
 
