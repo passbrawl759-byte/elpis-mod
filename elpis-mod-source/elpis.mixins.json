@@ -1,0 +1,35 @@
+{
+  "required": true,
+  "package": "com.elpisclient.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "SessionAccessor",
+    "CapeMixin",
+    "TabLogoMixin",
+    "NameLogoMixin",
+    "LowFireMixin",
+    "TotemMixin",
+    "SwingMixin",
+    "LookMixin",
+    "FreeCameraMixin",
+    "FovMixin",
+    "HandMixin",
+    "OutlineMixin",
+    "NametagMixin",
+    "NickMixin",
+    "FogMixin",
+    "SpriteAccessor",
+    "OverlayAccessor",
+    "SkyMixin",
+    "CloudMixin",
+    "ItemEntityMixin",
+    "ArmorMixin",
+    "HitboxMixin",
+    "MouseMixin",
+    "HeartMixin",
+    "EmoteMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
